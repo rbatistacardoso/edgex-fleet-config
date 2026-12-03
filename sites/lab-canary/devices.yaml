@@ -1,0 +1,55 @@
+deviceList:
+  - name: "Canary-Power-Meter"
+    serviceName: "device-modbus"
+    profileName: "Sample-Power-Meter-Profile"
+    description: "Lab canary Modbus TCP meter"
+    labels:
+      - "modbus-tcp"
+      - "canary"
+    protocols:
+      modbus-tcp:
+        Address: "10.10.0.10"
+        Port: "502"
+        UnitID: "1"
+        Timeout: "5"
+        IdleTimeout: "-1"
+    autoEvents:
+      - interval: "5s"
+        onChange: false
+        sourceName: "ElectricalTelemetry"
+
+  - name: "Canary-CompactLogix"
+    serviceName: "device-ethernetip"
+    profileName: "CompactLogix-PLC-Profile"
+    description: "Lab canary CompactLogix PLC"
+    labels:
+      - "ethernetip"
+      - "canary"
+    protocols:
+      ethernetip:
+        Host: "10.10.0.20"
+        Port: "44818"
+        Slot: "0"
+        TimeoutMs: "3000"
+    autoEvents:
+      - interval: "5s"
+        onChange: false
+        sourceName: "PlcTelemetry"
+
+  - name: "Canary-ASCII-Instrument"
+    serviceName: "device-ascii-stream"
+    profileName: "ASCII-Instrument-Profile"
+    description: "Lab canary ASCII TCP instrument"
+    labels:
+      - "ascii-tcp"
+      - "canary"
+    protocols:
+      ascii-tcp:
+        Host: "10.10.0.30"
+        Port: "9001"
+        Terminator: "CRLF"
+        TimeoutMs: "2000"
+    autoEvents:
+      - interval: "5s"
+        onChange: false
+        sourceName: "InstrumentTelemetry"

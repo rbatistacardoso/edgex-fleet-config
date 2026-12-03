@@ -1,0 +1,4 @@
+site_plant: "lab-canary"
+site_area: "bench-01"
+site_ipc: "gw-01"
+site_dir: "sites/lab-canary"

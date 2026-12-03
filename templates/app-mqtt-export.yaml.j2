@@ -1,0 +1,53 @@
+Writable:
+  LogLevel: "INFO"
+  StoreAndForward:
+    Enabled: true
+    RetryInterval: "{{ mqtt_retry_interval }}"
+    MaxRetryCount: {{ mqtt_max_retry_count }}
+  Pipeline:
+    ExecutionOrder: "Transform, MQTTExport"
+    Functions:
+      Transform:
+        Parameters:
+          Type: "json"
+      MQTTExport:
+        Parameters:
+          BrokerAddress: "{{ mqtt_broker_address }}"
+          Topic: "{{ site_plant }}/{{ site_area }}/{{ site_ipc }}/{profilename}/{devicename}"
+          SecretName: "{{ 'mqtt' if mqtt_auth_mode != 'none' else '' }}"
+          ClientId: "edgex-{{ site_plant }}-{{ site_area }}-{{ site_ipc }}"
+          QOS: "1"
+          AutoReconnect: "true"
+          MaxReconnectInterval: ""
+          KeepAlive: ""
+          ConnectTimeout: ""
+          Retain: "false"
+          SkipVerify: "false"
+          AuthMode: "{{ mqtt_auth_mode }}"
+          PersistOnError: "true"
+          WillEnabled: "false"
+          WillPayload: ""
+          WillQos: "0"
+          WillRetained: "false"
+          WillTopic: ""
+          PreConnect: "true"
+          PreConnectRetryCount: ""
+          PreConnectRetryInterval: ""
+  InsecureSecrets:
+    mqtt:
+      SecretName: "mqtt"
+      SecretData:
+        username: "{{ vault_mqtt_username | default('') }}"
+        password: "{{ vault_mqtt_password | default('') }}"
+        cacert: "{{ vault_mqtt_cacert | default('') }}"
+        clientcert: "{{ vault_mqtt_clientcert | default('') }}"
+        clientkey: "{{ vault_mqtt_clientkey | default('') }}"
+
+Service:
+  Host: "edgex-app-mqtt-export"
+  Port: 59703
+  StartupMsg: "app-mqtt-export has started"
+
+MessageBus:
+  Optional:
+    ClientId: "app-mqtt-export"

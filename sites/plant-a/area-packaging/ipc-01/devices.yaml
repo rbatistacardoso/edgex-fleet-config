@@ -1,0 +1,55 @@
+deviceList:
+  - name: "Pkg-Power-Meter-01"
+    serviceName: "device-modbus"
+    profileName: "Sample-Power-Meter-Profile"
+    description: "Packaging line 1 main power meter"
+    labels:
+      - "modbus-tcp"
+      - "plant-a"
+    protocols:
+      modbus-tcp:
+        Address: "192.168.10.11"
+        Port: "502"
+        UnitID: "1"
+        Timeout: "5"
+        IdleTimeout: "-1"
+    autoEvents:
+      - interval: "5s"
+        onChange: false
+        sourceName: "ElectricalTelemetry"
+
+  - name: "Pkg-CompactLogix-01"
+    serviceName: "device-ethernetip"
+    profileName: "CompactLogix-PLC-Profile"
+    description: "Packaging line 1 CompactLogix controller"
+    labels:
+      - "ethernetip"
+      - "plant-a"
+    protocols:
+      ethernetip:
+        Host: "192.168.10.21"
+        Port: "44818"
+        Slot: "0"
+        TimeoutMs: "3000"
+    autoEvents:
+      - interval: "5s"
+        onChange: false
+        sourceName: "PlcTelemetry"
+
+  - name: "Pkg-ASCII-Scale-01"
+    serviceName: "device-ascii-stream"
+    profileName: "ASCII-Instrument-Profile"
+    description: "Packaging line 1 serial-to-Ethernet ASCII instrument"
+    labels:
+      - "ascii-tcp"
+      - "plant-a"
+    protocols:
+      ascii-tcp:
+        Host: "192.168.10.31"
+        Port: "9001"
+        Terminator: "CRLF"
+        TimeoutMs: "2000"
+    autoEvents:
+      - interval: "5s"
+        onChange: false
+        sourceName: "InstrumentTelemetry"

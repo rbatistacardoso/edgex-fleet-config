@@ -1,0 +1,266 @@
+name: edgex-gateway
+
+services:
+  postgres:
+    image: postgres:16.3-alpine
+    container_name: edgex-postgres
+    hostname: edgex-postgres
+    environment:
+      POSTGRES_DB: edgex_db
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - edgex-network
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  mqtt-broker:
+    image: eclipse-mosquitto:2.0.22
+    container_name: edgex-mqtt-broker
+    hostname: edgex-mqtt-broker
+    command: ["/usr/sbin/mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  core-keeper:
+    image: edgexfoundry/core-keeper:${EDGEX_VERSION}
+    container_name: edgex-core-keeper
+    hostname: edgex-core-keeper
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: edgex-postgres
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      MESSAGEBUS_AUTHMODE: none
+      MESSAGEBUS_HOST: edgex-mqtt-broker
+      MESSAGEBUS_PORT: "1883"
+      MESSAGEBUS_PROTOCOL: tcp
+      MESSAGEBUS_SECRETNAME: ""
+      MESSAGEBUS_TYPE: mqtt
+      SERVICE_HOST: edgex-core-keeper
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  core-common-config-bootstrapper:
+    image: edgexfoundry/core-common-config-bootstrapper:${EDGEX_VERSION}
+    container_name: edgex-core-common-config-bootstrapper
+    hostname: edgex-core-common-config-bootstrapper
+    command: ["/core-common-config-bootstrapper", "--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    depends_on:
+      - core-keeper
+    environment:
+      ALL_SERVICES_DATABASE_HOST: edgex-postgres
+      ALL_SERVICES_MESSAGEBUS_HOST: edgex-mqtt-broker
+      ALL_SERVICES_REGISTRY_HOST: edgex-core-keeper
+      APP_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+      DEVICE_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+      EDGEX_SECURITY_SECRET_STORE: "false"
+    networks:
+      - edgex-network
+    security_opt:
+      - no-new-privileges:true
+
+  core-metadata:
+    image: edgexfoundry/core-metadata:${EDGEX_VERSION}
+    container_name: edgex-core-metadata
+    hostname: edgex-core-metadata
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      core-keeper:
+        condition: service_started
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-core-metadata
+    ports:
+      - "127.0.0.1:59881:59881"
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  core-data:
+    image: edgexfoundry/core-data:${EDGEX_VERSION}
+    container_name: edgex-core-data
+    hostname: edgex-core-data
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      core-common-config-bootstrapper:
+        condition: service_started
+      core-keeper:
+        condition: service_started
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-core-data
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  core-command:
+    image: edgexfoundry/core-command:${EDGEX_VERSION}
+    container_name: edgex-core-command
+    hostname: edgex-core-command
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      core-common-config-bootstrapper:
+        condition: service_started
+      core-keeper:
+        condition: service_started
+      core-metadata:
+        condition: service_started
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      EXTERNALMQTT_URL: tcp://edgex-mqtt-broker:1883
+      SERVICE_HOST: edgex-core-command
+    ports:
+      - "127.0.0.1:59882:59882"
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  device-modbus:
+    image: edgexfoundry/device-modbus:${DEVICE_MODBUS_VERSION}
+    container_name: edgex-device-modbus
+    hostname: edgex-device-modbus
+    depends_on:
+      - core-common-config-bootstrapper
+      - core-metadata
+      - core-data
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-device-modbus
+      DEVICE_PROFILESDIR: ""
+      DEVICE_DEVICESDIR: ""
+      CLIENTS_CORE_DATA_HOST: edgex-core-data
+      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+      REGISTRY_HOST: edgex-core-keeper
+      MESSAGEBUS_HOST: edgex-mqtt-broker
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  device-ethernetip:
+    image: ${REGISTRY}/device-ethernetip:${DEVICE_ETHERNETIP_VERSION}
+    container_name: edgex-device-ethernetip
+    hostname: edgex-device-ethernetip
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    depends_on:
+      - core-common-config-bootstrapper
+      - core-metadata
+      - core-data
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-device-ethernetip
+      DEVICE_PROFILESDIR: ""
+      DEVICE_DEVICESDIR: ""
+      CLIENTS_CORE_DATA_HOST: edgex-core-data
+      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+      REGISTRY_HOST: edgex-core-keeper
+      MESSAGEBUS_HOST: edgex-mqtt-broker
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  device-ascii-stream:
+    image: ${REGISTRY}/device-ascii-stream:${DEVICE_ASCII_STREAM_VERSION}
+    container_name: edgex-device-ascii-stream
+    hostname: edgex-device-ascii-stream
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    depends_on:
+      - core-common-config-bootstrapper
+      - core-metadata
+      - core-data
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-device-ascii-stream
+      DEVICE_PROFILESDIR: ""
+      DEVICE_DEVICESDIR: ""
+      CLIENTS_CORE_DATA_HOST: edgex-core-data
+      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+      REGISTRY_HOST: edgex-core-keeper
+      MESSAGEBUS_HOST: edgex-mqtt-broker
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  edgex-config-sync:
+    image: ${REGISTRY}/edgex-config-sync:${CONFIG_SYNC_VERSION}
+    container_name: edgex-config-sync
+    depends_on:
+      - core-metadata
+      - device-modbus
+      - device-ethernetip
+      - device-ascii-stream
+    environment:
+      CORE_METADATA_URL: http://edgex-core-metadata:59881
+      PROFILES_DIR: /profiles
+      DEVICES_FILE: /config/devices.yaml
+      WAIT_TIMEOUT_SECONDS: "120"
+    volumes:
+      - ./devices.yaml:/config/devices.yaml:ro
+    networks:
+      - edgex-network
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+
+  app-mqtt-export:
+    image: edgexfoundry/app-service-configurable:${EDGEX_APP_VERSION}
+    container_name: edgex-app-mqtt-export
+    hostname: edgex-app-mqtt-export
+    command: ["-cp=keeper.http://edgex-core-keeper:59890", "--registry", "-o"]
+    depends_on:
+      - core-common-config-bootstrapper
+      - core-data
+    environment:
+      EDGEX_PROFILE: mqtt-export
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-app-mqtt-export
+      CLIENTS_CORE_DATA_HOST: edgex-core-data
+      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+      REGISTRY_HOST: edgex-core-keeper
+      MESSAGEBUS_HOST: edgex-mqtt-broker
+    volumes:
+      - ./app-mqtt-export.yaml:/res/mqtt-export/configuration.yaml:ro
+    networks:
+      - edgex-network
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  edgex-network:
+    driver: bridge
+
+volumes:
+  db-data:

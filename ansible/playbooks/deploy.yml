@@ -1,0 +1,99 @@
+---
+- name: Deploy EdgeX v4 stack to dual-homed IoT gateways
+  hosts: edgex_gateways
+  become: true
+  serial: 1
+
+  pre_tasks:
+    - name: Verify site_rel_path is defined in inventory for this host
+      ansible.builtin.assert:
+        that:
+          - site_rel_path is defined
+          - site_rel_path | length > 0
+        fail_msg: "Each inventory host must define site_rel_path (e.g., plant-a/area-packaging/ipc-01)"
+
+    - name: Load per-gateway site variables
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../sites/{{ site_rel_path }}/host_vars.yml"
+
+    - name: Verify IT<->OT forwarding is blocked by host firewall rules (DOCKER-USER / FORWARD)
+      ansible.builtin.shell: |
+        set -o pipefail
+        iptables -S DOCKER-USER 2>/dev/null | grep -q "DROP" || iptables -S FORWARD | grep -q "DROP"
+      args:
+        executable: /bin/bash
+      register: fw_check
+      changed_when: false
+      failed_when: fw_check.rc != 0
+
+    - name: Ensure deployment directory exists
+      ansible.builtin.file:
+        path: "{{ edgex_deploy_dir }}"
+        state: directory
+        mode: "0750"
+
+  tasks:
+    - name: Copy single production compose.yaml
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../compose.yaml"
+        dest: "{{ edgex_deploy_dir }}/compose.yaml"
+        mode: "0644"
+      register: compose_copy
+
+    - name: Render rollout-ring version .env
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../../templates/env.j2"
+        dest: "{{ edgex_deploy_dir }}/.env"
+        mode: "0600"
+      register: env_render
+
+    - name: Copy gateway physical devices.yaml
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../{{ site_dir }}/devices.yaml"
+        dest: "{{ edgex_deploy_dir }}/devices.yaml"
+        mode: "0644"
+      register: devices_copy
+
+    - name: Render hierarchical app-mqtt-export configuration
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../../templates/app-mqtt-export.yaml.j2"
+        dest: "{{ edgex_deploy_dir }}/app-mqtt-export.yaml"
+        mode: "0600"
+      register: mqtt_render
+
+    - name: Pull and start EdgeX v4 Compose stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ edgex_deploy_dir }}"
+        pull: missing
+        state: present
+        remove_orphans: true
+
+    - name: Recreate app-mqtt-export when its rendered configuration changed
+      ansible.builtin.command: docker compose up -d --force-recreate app-mqtt-export
+      args:
+        chdir: "{{ edgex_deploy_dir }}"
+      when: mqtt_render.changed
+
+    - name: Re-run one-shot edgex-config-sync when devices.yaml or ring versions changed
+      ansible.builtin.command: docker compose up -d --force-recreate edgex-config-sync
+      args:
+        chdir: "{{ edgex_deploy_dir }}"
+      when: devices_copy.changed or env_render.changed or compose_copy.changed
+
+    - name: Health gate — wait for edgex-config-sync to finish with exit code 0
+      ansible.builtin.command: >
+        docker inspect -f '{{ "{{" }}.State.Status{{ "}}" }}:{{ "{{" }}.State.ExitCode{{ "}}" }}' edgex-config-sync
+      register: sync_state
+      until: sync_state.stdout | trim == "exited:0"
+      retries: 30
+      delay: 4
+      changed_when: false
+
+    - name: Health gate — verify core-metadata ping on localhost
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:59881/api/v3/ping"
+        status_code: 200
+      register: ping_res
+      until: ping_res.status == 200
+      retries: 10
+      delay: 3
