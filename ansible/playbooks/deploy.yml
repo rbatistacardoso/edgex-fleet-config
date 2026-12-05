@@ -1,20 +1,35 @@
 ---
-- name: Deploy EdgeX v4 stack to dual-homed IoT gateways
+# Deploy the fleet's edge stack (fleet.yml: stack_version), each gateway's devices and the profile catalog.
+#   ansible-playbook ansible/playbooks/deploy.yml                           # every gateway, one at a time
+#   ansible-playbook ansible/playbooks/deploy.yml --limit lab-bench-01      # one gateway
+- name: Deploy EdgeX edge stack
   hosts: edgex_gateways
   become: true
   serial: 1
+  any_errors_fatal: true
+
+  vars_files:
+    - ../../fleet.yml
+
+  vars:
+    repo_root: "{{ playbook_dir }}/../.."
+    stack_src: "{{ repo_root }}/stacks/{{ stack_version }}"
+    manifest: "{{ lookup('ansible.builtin.file', stack_src + '/manifest.yaml') | from_yaml }}"
+    devices_doc: "{{ lookup('ansible.builtin.file', gateway_dir + '/devices.yaml') | from_yaml }}"
+    used_services: "{{ devices_doc.deviceList | map(attribute='serviceName') | unique | sort }}"
+    unused_services: "{{ manifest.device_services | difference(used_services) }}"
+    deploy_commit: "{{ lookup('ansible.builtin.pipe', 'git -C ' + repo_root + ' rev-parse --short HEAD') }}"
 
   pre_tasks:
-    - name: Verify site_rel_path is defined in inventory for this host
+    - name: Check the gateway against the fleet's stack
       ansible.builtin.assert:
         that:
-          - site_rel_path is defined
-          - site_rel_path | length > 0
-        fail_msg: "Each inventory host must define site_rel_path (e.g., plant-a/area-packaging/ipc-01)"
-
-    - name: Load per-gateway site variables
-      ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../../sites/{{ site_rel_path }}/host_vars.yml"
+          - manifest.version | string == stack_version | string
+          - used_services | length > 0
+          - used_services | difference(manifest.device_services) | length == 0
+        fail_msg: >-
+          {{ gateway_id }} uses {{ used_services }} but stack {{ stack_version }}
+          ships {{ manifest.device_services }}. Run tools/lint.py.
 
     - name: Verify IT<->OT forwarding is blocked by host firewall rules (DOCKER-USER / FORWARD)
       ansible.builtin.shell: |
@@ -22,74 +37,96 @@
         iptables -S DOCKER-USER 2>/dev/null | grep -q "DROP" || iptables -S FORWARD | grep -q "DROP"
       args:
         executable: /bin/bash
-      register: fw_check
       changed_when: false
-      failed_when: fw_check.rc != 0
+      tags: [firewall]
 
-    - name: Ensure deployment directory exists
+    - name: Ensure deployment directories exist
       ansible.builtin.file:
-        path: "{{ edgex_deploy_dir }}"
+        path: "{{ item }}"
         state: directory
         mode: "0750"
+      loop:
+        - "{{ edgex_deploy_dir }}"
+        - "{{ edgex_deploy_dir }}/profiles"
 
   tasks:
-    - name: Copy single production compose.yaml
+    # ---- stage files (running containers are not affected yet) ----
+    - name: Copy stack release {{ stack_version }} (compose.yaml, config/, manifest.yaml)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../compose.yaml"
-        dest: "{{ edgex_deploy_dir }}/compose.yaml"
+        src: "{{ stack_src }}/"
+        dest: "{{ edgex_deploy_dir }}/"
         mode: "0644"
-      register: compose_copy
+        directory_mode: "0755"
 
-    - name: Render rollout-ring version .env
-      ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../templates/env.j2"
-        dest: "{{ edgex_deploy_dir }}/.env"
-        mode: "0600"
-      register: env_render
-
-    - name: Copy gateway physical devices.yaml
+    - name: Copy this gateway's devices.yaml
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../{{ site_dir }}/devices.yaml"
+        src: "{{ gateway_dir }}/devices.yaml"
         dest: "{{ edgex_deploy_dir }}/devices.yaml"
         mode: "0644"
-      register: devices_copy
 
-    - name: Render hierarchical app-mqtt-export configuration
+    - name: Copy the profile catalog (config-sync uploads only the profiles this gateway references)
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/profiles/"
+        dest: "{{ edgex_deploy_dir }}/profiles/"
+        mode: "0644"
+        directory_mode: "0755"
+
+    - name: Render .env (the stack's per-gateway interface)
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../templates/app-mqtt-export.yaml.j2"
-        dest: "{{ edgex_deploy_dir }}/app-mqtt-export.yaml"
+        src: "{{ playbook_dir }}/../templates/gateway.env.j2"
+        dest: "{{ edgex_deploy_dir }}/.env"
         mode: "0600"
-      register: mqtt_render
 
-    - name: Pull and start EdgeX v4 Compose stack
+    # ---- pull first: if the registry is unreachable, the running stack is untouched ----
+    - name: Pull images for this gateway
+      ansible.builtin.command: docker compose pull --quiet
+      args:
+        chdir: "{{ edgex_deploy_dir }}"
+      changed_when: false
+      tags: [pull]   # skip for air-gapped sites that preload images with docker load
+
+    - name: Start / update the stack (only the drivers this gateway uses)
       community.docker.docker_compose_v2:
         project_src: "{{ edgex_deploy_dir }}"
-        pull: missing
+        profiles: "{{ used_services }}"
+        pull: never
         state: present
         remove_orphans: true
 
-    - name: Recreate app-mqtt-export when its rendered configuration changed
-      ansible.builtin.command: docker compose up -d --force-recreate app-mqtt-export
+    - name: Remove drivers this gateway no longer uses
+      community.docker.docker_container:
+        name: "edgex-{{ item }}"
+        state: absent
+      loop: "{{ unused_services }}"
+
+    # ---- reconcile metadata on every deploy (idempotent) ----
+    - name: Run edgex-config-sync
+      ansible.builtin.command: docker compose up -d --no-deps --force-recreate edgex-config-sync
       args:
         chdir: "{{ edgex_deploy_dir }}"
-      when: mqtt_render.changed
+      changed_when: true
 
-    - name: Re-run one-shot edgex-config-sync when devices.yaml or ring versions changed
-      ansible.builtin.command: docker compose up -d --force-recreate edgex-config-sync
-      args:
-        chdir: "{{ edgex_deploy_dir }}"
-      when: devices_copy.changed or env_render.changed or compose_copy.changed
+    - name: Health gate - edgex-config-sync must exit 0
+      block:
+        - name: Wait for edgex-config-sync to finish
+          ansible.builtin.command: >
+            docker inspect -f '{{ "{{" }}.State.Status{{ "}}" }}:{{ "{{" }}.State.ExitCode{{ "}}" }}' edgex-config-sync
+          register: sync_state
+          until: sync_state.stdout.startswith('exited:')
+          retries: 45
+          delay: 4
+          changed_when: false
+          failed_when: sync_state.stdout | trim != 'exited:0' and sync_state.stdout.startswith('exited:')
+      rescue:
+        - name: Show edgex-config-sync logs
+          ansible.builtin.command: docker logs --tail 50 edgex-config-sync
+          register: sync_logs
+          changed_when: false
+        - name: Abort rollout
+          ansible.builtin.fail:
+            msg: "edgex-config-sync failed on {{ gateway_id }}:\n{{ sync_logs.stdout }}\n{{ sync_logs.stderr }}"
 
-    - name: Health gate — wait for edgex-config-sync to finish with exit code 0
-      ansible.builtin.command: >
-        docker inspect -f '{{ "{{" }}.State.Status{{ "}}" }}:{{ "{{" }}.State.ExitCode{{ "}}" }}' edgex-config-sync
-      register: sync_state
-      until: sync_state.stdout | trim == "exited:0"
-      retries: 30
-      delay: 4
-      changed_when: false
-
-    - name: Health gate — verify core-metadata ping on localhost
+    - name: Health gate - core-metadata answers on localhost
       ansible.builtin.uri:
         url: "http://127.0.0.1:59881/api/v3/ping"
         status_code: 200
@@ -97,3 +134,13 @@
       until: ping_res.status == 200
       retries: 10
       delay: 3
+
+    - name: Record what is deployed (read by operators and, later, the heartbeat)
+      ansible.builtin.copy:
+        dest: "{{ edgex_deploy_dir }}/DEPLOYED"
+        mode: "0644"
+        content: |
+          gateway={{ gateway_id }}
+          stack_version={{ stack_version }}
+          fleet_commit={{ deploy_commit }}
+          services={{ used_services | join(',') }}

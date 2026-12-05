@@ -1,0 +1,5 @@
+# Single source of truth for this gateway. Folder name = gateway id = Ansible hostname.
+description: "Plant A, packaging line 1"
+mgmt_ip: 172.16.20.11            # IT/management NIC (SSH, registry, MQTT uplink)
+topic_root: plant-a/area-packaging/ipc-01
+ot_networks: [192.168.10.0/24]   # device IPs must fall inside (checked in CI)

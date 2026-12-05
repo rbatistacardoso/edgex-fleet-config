@@ -1,24 +1,44 @@
 # edgex-fleet-config
 
-Declarative production topology, rollout rings, Ansible playbooks, and per-gateway physical configurations for the EdgeX Foundry v4 dual-homed IoT gateway fleet.
+The state of the plant: which EdgeX stack release each gateway runs, what it reads, and how it is
+deployed. The stack itself (drivers, compose topology, `config-sync`) is built in `edgex-platform`.
 
-## Structure
+## Layout
 
-- `compose.yaml` — Single production EdgeX v4 stack combining official EdgeX images with pinned custom images (`device-ethernetip`, `device-ascii-stream`, `edgex-config-sync`) and untouched upstream `device-modbus`.
-- `group_vars/` — Rollout-ring version pins (`canary.yml`, `wave1.yml`, `wave2.yml`) and fleet defaults (`all.yml`).
-- `sites/` — Per-gateway physical identity (`devices.yaml` and `host_vars.yml` for `lab-canary` and production areas).
-- `templates/` — Jinja2 templates for `.env` and `app-mqtt-export.yaml` (hierarchical MQTT topics + Store-and-Forward).
-- `ansible/` — Inventory and `deploy.yml` playbook (`serial: 1`, dual-homed `ip_forward=0` check, and `edgex-config-sync` health gate).
-- `scripts/lint_fleet.py` — CI guardrail enforcing `127.0.0.1:` port binding, zero cross-repo path coupling, and valid site/ring YAML.
-
-## Validation
-
-Run the CI guardrail linter before merging changes:
-```bash
-python3 scripts/lint_fleet.py
+```text
+fleet.yml                     fleet-wide settings: stack_version every gateway runs, broker, buffering
+stacks/<version>/             imported stack releases (write-once, never edited here)
+profiles/<protocol>/*.yaml    device profile catalog (equipment models)
+gateways/<id>/gateway.yml     management IP, MQTT topic root, OT networks
+gateways/<id>/devices.yaml    devices read by that gateway
+ansible/                      dynamic inventory + deploy playbook
+tools/lint.py                 CI guardrail (run on every MR)
+tools/import_stack.py         import a release from edgex-platform
+docs/adr/                     decisions (start here)
 ```
 
-Deploy to a rollout ring:
+## Everyday changes
+
+| Change | What to edit | Then |
+| :--- | :--- | :--- |
+| New device, known model | `gateways/<id>/devices.yaml` | lint → merge → deploy `<id>` |
+| New device model | `profiles/<protocol>/<model>.yaml` + the device | lint → merge → deploy `<id>` |
+| Incompatible profile fix | new profile name (`<model>-v2`), move devices one gateway at a time | same |
+| New gateway | `gateways/<new-id>/gateway.yml` + `devices.yaml` | lint → merge → deploy `<new-id>` |
+| New stack release | `python3 tools/import_stack.py <bundle or ../edgex-platform/stack>`, then `stack_version` in `fleet.yml` | deploy `lab-bench-01`, check it, deploy all |
+
+## Commands
+
+Requires Python 3 with PyYAML (comes with Ansible), Ansible with `community.docker`
+(`ansible-galaxy collection install -r ansible/requirements.yml`) and the docker CLI.
+
 ```bash
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/deploy.yml --limit canary
+python3 tools/lint.py                                # every MR
+python3 tools/lint.py --base origin/main --validator # CI: + stacks write-once, + driver contracts
+
+ansible-playbook ansible/playbooks/deploy.yml                        # every gateway, one at a time
+ansible-playbook ansible/playbooks/deploy.yml --limit lab-bench-01   # one gateway
+ansible-inventory --graph                                            # list gateways
 ```
+
+On a gateway, `/opt/edgex/DEPLOYED` says which stack version and fleet commit it runs.

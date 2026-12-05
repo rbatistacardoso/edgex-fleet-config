@@ -1,7 +1,31 @@
+# EdgeX edge stack: the ONLY production topology. Released as a whole (see manifest.yaml).
+# Per-gateway values come from .env (interface documented in gateway.env.example).
+# Local development layers dev/compose.override.yaml on top of this file.
+#
+# Rules (enforced by the edgex-fleet lint on import):
+#   - host ports only on 127.0.0.1; postgres and mqtt-broker never publish ports
+#   - no build:, privileged, network_mode: host, cap_add, docker.sock, :latest, ../
 name: edgex-gateway
+
+x-edgex-common: &edgex-common
+  networks:
+    - edgex-network
+  restart: always
+  security_opt:
+    - no-new-privileges:true
+
+x-device-env: &device-env
+  EDGEX_SECURITY_SECRET_STORE: "false"
+  DEVICE_PROFILESDIR: ""
+  DEVICE_DEVICESDIR: ""
+  CLIENTS_CORE_DATA_HOST: edgex-core-data
+  CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+  REGISTRY_HOST: edgex-core-keeper
+  MESSAGEBUS_HOST: edgex-mqtt-broker
 
 services:
   postgres:
+    <<: *edgex-common
     image: postgres:16.3-alpine
     container_name: edgex-postgres
     hostname: edgex-postgres
@@ -13,27 +37,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    networks:
-      - edgex-network
     volumes:
       - db-data:/var/lib/postgresql/data
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   mqtt-broker:
+    <<: *edgex-common
     image: eclipse-mosquitto:2.0.22
     container_name: edgex-mqtt-broker
     hostname: edgex-mqtt-broker
     command: ["/usr/sbin/mosquitto", "-c", "/mosquitto-no-auth.conf"]
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-keeper:
-    image: edgexfoundry/core-keeper:${EDGEX_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/core-keeper:4.0.2
     container_name: edgex-core-keeper
     hostname: edgex-core-keeper
     depends_on:
@@ -49,17 +65,14 @@ services:
       MESSAGEBUS_SECRETNAME: ""
       MESSAGEBUS_TYPE: mqtt
       SERVICE_HOST: edgex-core-keeper
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-common-config-bootstrapper:
-    image: edgexfoundry/core-common-config-bootstrapper:${EDGEX_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/core-common-config-bootstrapper:4.0.2
     container_name: edgex-core-common-config-bootstrapper
     hostname: edgex-core-common-config-bootstrapper
     command: ["/core-common-config-bootstrapper", "--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    restart: "no"
     depends_on:
       - core-keeper
     environment:
@@ -69,13 +82,10 @@ services:
       APP_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
       DEVICE_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
       EDGEX_SECURITY_SECRET_STORE: "false"
-    networks:
-      - edgex-network
-    security_opt:
-      - no-new-privileges:true
 
   core-metadata:
-    image: edgexfoundry/core-metadata:${EDGEX_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/core-metadata:4.0.2
     container_name: edgex-core-metadata
     hostname: edgex-core-metadata
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -89,14 +99,10 @@ services:
       SERVICE_HOST: edgex-core-metadata
     ports:
       - "127.0.0.1:59881:59881"
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-data:
-    image: edgexfoundry/core-data:${EDGEX_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/core-data:4.0.2
     container_name: edgex-core-data
     hostname: edgex-core-data
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -110,14 +116,10 @@ services:
     environment:
       EDGEX_SECURITY_SECRET_STORE: "false"
       SERVICE_HOST: edgex-core-data
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-command:
-    image: edgexfoundry/core-command:${EDGEX_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/core-command:4.0.2
     container_name: edgex-core-command
     hostname: edgex-core-command
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -136,112 +138,71 @@ services:
       SERVICE_HOST: edgex-core-command
     ports:
       - "127.0.0.1:59882:59882"
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
+
+  # ---- device services: one compose profile each; a gateway runs only what it uses ----
 
   device-modbus:
-    image: edgexfoundry/device-modbus:${DEVICE_MODBUS_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/device-modbus:4.0.2
     container_name: edgex-device-modbus
     hostname: edgex-device-modbus
-    depends_on:
-      - core-common-config-bootstrapper
-      - core-metadata
-      - core-data
+    profiles: [device-modbus]
+    depends_on: [core-common-config-bootstrapper, core-metadata, core-data]
     environment:
-      EDGEX_SECURITY_SECRET_STORE: "false"
+      <<: *device-env
       SERVICE_HOST: edgex-device-modbus
-      DEVICE_PROFILESDIR: ""
-      DEVICE_DEVICESDIR: ""
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   device-ethernetip:
-    image: ${REGISTRY}/device-ethernetip:${DEVICE_ETHERNETIP_VERSION}
+    <<: *edgex-common
+    image: ${REGISTRY:?}/device-ethernetip:${STACK_VERSION:?}
     container_name: edgex-device-ethernetip
     hostname: edgex-device-ethernetip
+    profiles: [device-ethernetip]
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
-    depends_on:
-      - core-common-config-bootstrapper
-      - core-metadata
-      - core-data
+    depends_on: [core-common-config-bootstrapper, core-metadata, core-data]
     environment:
-      EDGEX_SECURITY_SECRET_STORE: "false"
+      <<: *device-env
       SERVICE_HOST: edgex-device-ethernetip
-      DEVICE_PROFILESDIR: ""
-      DEVICE_DEVICESDIR: ""
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   device-ascii-stream:
-    image: ${REGISTRY}/device-ascii-stream:${DEVICE_ASCII_STREAM_VERSION}
+    <<: *edgex-common
+    image: ${REGISTRY:?}/device-ascii-stream:${STACK_VERSION:?}
     container_name: edgex-device-ascii-stream
     hostname: edgex-device-ascii-stream
+    profiles: [device-ascii-stream]
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
-    depends_on:
-      - core-common-config-bootstrapper
-      - core-metadata
-      - core-data
+    depends_on: [core-common-config-bootstrapper, core-metadata, core-data]
     environment:
-      EDGEX_SECURITY_SECRET_STORE: "false"
+      <<: *device-env
       SERVICE_HOST: edgex-device-ascii-stream
-      DEVICE_PROFILESDIR: ""
-      DEVICE_DEVICESDIR: ""
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
+
+  # ---- one-shot reconciler: profiles + devices come from the fleet repo ----
 
   edgex-config-sync:
-    image: ${REGISTRY}/edgex-config-sync:${CONFIG_SYNC_VERSION}
+    <<: *edgex-common
+    image: ${REGISTRY:?}/edgex-config-sync:${STACK_VERSION:?}
     container_name: edgex-config-sync
-    depends_on:
-      - core-metadata
-      - device-modbus
-      - device-ethernetip
-      - device-ascii-stream
+    restart: "no"
+    # Waits for core-metadata and for each referenced device service through the API,
+    # so it does not depend_on drivers (which are optional per gateway).
+    depends_on: [core-metadata]
     environment:
       CORE_METADATA_URL: http://edgex-core-metadata:59881
       PROFILES_DIR: /profiles
       DEVICES_FILE: /config/devices.yaml
       WAIT_TIMEOUT_SECONDS: "120"
+      ALLOWED_SERVICES: ${COMPOSE_PROFILES:?}
     volumes:
       - ./devices.yaml:/config/devices.yaml:ro
-    networks:
-      - edgex-network
-    restart: "no"
-    security_opt:
-      - no-new-privileges:true
+      - ./profiles:/profiles:ro
 
   app-mqtt-export:
-    image: edgexfoundry/app-service-configurable:${EDGEX_APP_VERSION}
+    <<: *edgex-common
+    image: edgexfoundry/app-service-configurable:4.0.2
     container_name: edgex-app-mqtt-export
     hostname: edgex-app-mqtt-export
     command: ["-cp=keeper.http://edgex-core-keeper:59890", "--registry", "-o"]
-    depends_on:
-      - core-common-config-bootstrapper
-      - core-data
+    depends_on: [core-common-config-bootstrapper, core-data]
     environment:
       EDGEX_PROFILE: mqtt-export
       EDGEX_SECURITY_SECRET_STORE: "false"
@@ -250,13 +211,13 @@ services:
       CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
       REGISTRY_HOST: edgex-core-keeper
       MESSAGEBUS_HOST: edgex-mqtt-broker
+      WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_BROKERADDRESS: ${MQTT_BROKER_ADDRESS:?}
+      WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_TOPIC: ${MQTT_TOPIC_ROOT:?}/{profilename}/{devicename}
+      WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_CLIENTID: edgex-${GATEWAY_ID:?}
+      WRITABLE_STOREANDFORWARD_RETRYINTERVAL: ${SAF_RETRY_INTERVAL:?}
+      WRITABLE_STOREANDFORWARD_MAXRETRYCOUNT: ${SAF_MAX_RETRY_COUNT:?}
     volumes:
-      - ./app-mqtt-export.yaml:/res/mqtt-export/configuration.yaml:ro
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
+      - ./config/app-mqtt-export.yaml:/res/mqtt-export/configuration.yaml:ro
 
 networks:
   edgex-network:

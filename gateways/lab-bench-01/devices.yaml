@@ -1,11 +1,11 @@
 deviceList:
-  - name: "Canary-Power-Meter"
+  - name: "Lab-Power-Meter"
     serviceName: "device-modbus"
     profileName: "Sample-Power-Meter-Profile"
-    description: "Lab canary Modbus TCP meter"
+    description: "Lab bench Modbus TCP meter"
     labels:
       - "modbus-tcp"
-      - "canary"
+      - "lab"
     protocols:
       modbus-tcp:
         Address: "10.10.0.10"
@@ -18,13 +18,13 @@ deviceList:
         onChange: false
         sourceName: "ElectricalTelemetry"
 
-  - name: "Canary-CompactLogix"
+  - name: "Lab-CompactLogix"
     serviceName: "device-ethernetip"
     profileName: "CompactLogix-PLC-Profile"
-    description: "Lab canary CompactLogix PLC"
+    description: "Lab bench CompactLogix PLC"
     labels:
       - "ethernetip"
-      - "canary"
+      - "lab"
     protocols:
       ethernetip:
         Host: "10.10.0.20"
@@ -36,13 +36,13 @@ deviceList:
         onChange: false
         sourceName: "PlcTelemetry"
 
-  - name: "Canary-ASCII-Instrument"
+  - name: "Lab-ASCII-Instrument"
     serviceName: "device-ascii-stream"
     profileName: "ASCII-Instrument-Profile"
-    description: "Lab canary ASCII TCP instrument"
+    description: "Lab bench ASCII TCP instrument"
     labels:
       - "ascii-tcp"
-      - "canary"
+      - "lab"
     protocols:
       ascii-tcp:
         Host: "10.10.0.30"

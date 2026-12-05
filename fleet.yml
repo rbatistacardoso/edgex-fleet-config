@@ -1,0 +1,15 @@
+# Fleet-wide settings: what every gateway shares. Per-gateway identity lives in gateways/<id>/.
+
+# The edge stack release every gateway runs (must exist in stacks/<version>/).
+# Upgrade: import the release (tools/import_stack.py), change this line, deploy.
+stack_version: "2.0.0"
+
+edgex_deploy_dir: "/opt/edgex"
+
+# External plant broker (one for the whole plant).
+mqtt_broker_address: "ssl://mqtt.corp.local:8883"
+
+# Store-and-forward: how long an uplink outage is tolerated before buffered events are dropped.
+# 30s x 100 retries ~ 50 minutes. TODO(ADR-009): derive from the agreed outage window + disk budget.
+saf_retry_interval: "30s"
+saf_max_retry_count: 100

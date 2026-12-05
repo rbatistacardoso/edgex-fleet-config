@@ -1,0 +1,5 @@
+# Single source of truth for this gateway. Folder name = gateway id = Ansible hostname.
+description: "Lab bench gateway (non-production, same stack and security mode as production)"
+mgmt_ip: 172.16.10.10            # IT/management NIC (SSH, registry, MQTT uplink)
+topic_root: lab/bench-01/ipc-01
+ot_networks: [10.10.0.0/24]      # device IPs must fall inside (checked in CI)

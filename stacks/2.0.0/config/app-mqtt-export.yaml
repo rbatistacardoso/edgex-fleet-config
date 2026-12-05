@@ -1,9 +1,12 @@
+# Static part of the app-mqtt-export configuration shipped with the stack.
+# Per-gateway values (broker, topic root, client id, store-and-forward policy) are
+# injected by environment overrides in compose.yaml; the placeholders below are never used.
 Writable:
   LogLevel: "INFO"
   StoreAndForward:
     Enabled: true
-    RetryInterval: "{{ mqtt_retry_interval }}"
-    MaxRetryCount: {{ mqtt_max_retry_count }}
+    RetryInterval: "set-by-env"
+    MaxRetryCount: 0
   Pipeline:
     ExecutionOrder: "Transform, MQTTExport"
     Functions:
@@ -12,10 +15,10 @@ Writable:
           Type: "json"
       MQTTExport:
         Parameters:
-          BrokerAddress: "{{ mqtt_broker_address }}"
-          Topic: "{{ site_plant }}/{{ site_area }}/{{ site_ipc }}/{profilename}/{devicename}"
-          SecretName: "{{ 'mqtt' if mqtt_auth_mode != 'none' else '' }}"
-          ClientId: "edgex-{{ site_plant }}-{{ site_area }}-{{ site_ipc }}"
+          BrokerAddress: "set-by-env"
+          Topic: "set-by-env"
+          SecretName: ""
+          ClientId: "set-by-env"
           QOS: "1"
           AutoReconnect: "true"
           MaxReconnectInterval: ""
@@ -23,7 +26,7 @@ Writable:
           ConnectTimeout: ""
           Retain: "false"
           SkipVerify: "false"
-          AuthMode: "{{ mqtt_auth_mode }}"
+          AuthMode: "none"
           PersistOnError: "true"
           WillEnabled: "false"
           WillPayload: ""
@@ -33,15 +36,6 @@ Writable:
           PreConnect: "true"
           PreConnectRetryCount: ""
           PreConnectRetryInterval: ""
-  InsecureSecrets:
-    mqtt:
-      SecretName: "mqtt"
-      SecretData:
-        username: "{{ vault_mqtt_username | default('') }}"
-        password: "{{ vault_mqtt_password | default('') }}"
-        cacert: "{{ vault_mqtt_cacert | default('') }}"
-        clientcert: "{{ vault_mqtt_clientcert | default('') }}"
-        clientkey: "{{ vault_mqtt_clientkey | default('') }}"
 
 Service:
   Host: "edgex-app-mqtt-export"
