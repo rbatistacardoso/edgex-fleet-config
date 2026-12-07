@@ -1,0 +1,149 @@
+# NEC ion source over Modbus TCP, served by upstream device-modbus. 1:1 with device NEC-IonSource-01.
+# Register map taken from the EPICS IOC st.cmd (drvModbusAsynConfigure lines), slave/unit 1, UINT16:
+#   ReadINT   function 4 (input registers)    offset 0, 6 registers  -> ReadInt0..ReadInt5
+#   WriteINT  function 6 (write holding reg)  offset 0, 3 registers  -> WriteInt0..WriteInt2
+#   ReadBOOL  function 1 (read coils)         offset 0, 1 coil       -> Bool0 (read)
+#   WriteBOOL function 1 in st.cmd (probably meant 5, write coil), offset 0 -> Bool0 (write)
+# The IOC's inputs.db and outputs.db (record names, units, scaling) were not available, so resource
+# names mirror the IOC ports and units/scale are unset. Rename and complete them when those files
+# arrive (TODO.md "NEC ion source"); keep every autoEvent source read-only.
+name: "NEC-IonSource-Profile"
+manufacturer: "NEC"
+model: "Ion Source (Modbus TCP)"
+description: "NEC ion source registers from the EPICS Modbus IOC st.cmd (names pending)"
+labels:
+  - "modbus-tcp"
+  - "ion-source"
+  - "epics-ioc"
+
+deviceResources:
+  - name: "ReadInt0"
+    description: "Input register 0 (IOC ReadINT offset 0). TODO: name, units, scale from inputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "INPUT_REGISTERS"
+      startingAddress: 0
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "R"
+
+  - name: "ReadInt1"
+    description: "Input register 1 (IOC ReadINT offset 1). TODO: name, units, scale from inputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "INPUT_REGISTERS"
+      startingAddress: 1
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "R"
+
+  - name: "ReadInt2"
+    description: "Input register 2 (IOC ReadINT offset 2). TODO: name, units, scale from inputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "INPUT_REGISTERS"
+      startingAddress: 2
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "R"
+
+  - name: "ReadInt3"
+    description: "Input register 3 (IOC ReadINT offset 3). TODO: name, units, scale from inputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "INPUT_REGISTERS"
+      startingAddress: 3
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "R"
+
+  - name: "ReadInt4"
+    description: "Input register 4 (IOC ReadINT offset 4). TODO: name, units, scale from inputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "INPUT_REGISTERS"
+      startingAddress: 4
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "R"
+
+  - name: "ReadInt5"
+    description: "Input register 5 (IOC ReadINT offset 5). TODO: name, units, scale from inputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "INPUT_REGISTERS"
+      startingAddress: 5
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "R"
+
+  # Setpoints/commands. RW because the IOC reads them back once at start (function 3);
+  # never in autoEvents (CLAUDE.md rule).
+  - name: "WriteInt0"
+    description: "Holding register 0 (IOC WriteINT offset 0). TODO: name, units, limits from outputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "HOLDING_REGISTERS"
+      startingAddress: 0
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "RW"
+
+  - name: "WriteInt1"
+    description: "Holding register 1 (IOC WriteINT offset 1). TODO: name, units, limits from outputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "HOLDING_REGISTERS"
+      startingAddress: 1
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "RW"
+
+  - name: "WriteInt2"
+    description: "Holding register 2 (IOC WriteINT offset 2). TODO: name, units, limits from outputs.db"
+    isHidden: false
+    attributes:
+      primaryTable: "HOLDING_REGISTERS"
+      startingAddress: 2
+      rawType: "Uint16"
+    properties:
+      valueType: "Uint16"
+      readWrite: "RW"
+
+  - name: "Bool0"
+    description: "Coil 0 (IOC ReadBOOL and WriteBOOL offset 0). TODO: name and state labels from the .db files"
+    isHidden: false
+    attributes:
+      primaryTable: "COILS"
+      startingAddress: 0
+    properties:
+      valueType: "Bool"
+      readWrite: "RW"
+
+deviceCommands:
+  - name: "ion-source-inputs"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "ReadInt0"
+      - deviceResource: "ReadInt1"
+      - deviceResource: "ReadInt2"
+      - deviceResource: "ReadInt3"
+      - deviceResource: "ReadInt4"
+      - deviceResource: "ReadInt5"
+
+  - name: "ion-source-setpoints"
+    readWrite: "RW"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "WriteInt0"
+      - deviceResource: "WriteInt1"
+      - deviceResource: "WriteInt2"

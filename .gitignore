@@ -5,3 +5,4 @@
 *.retry
 .rendered/
 *:Zone.Identifier
+secrets.env

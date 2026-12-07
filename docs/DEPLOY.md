@@ -16,6 +16,8 @@ flowchart LR
     subgraph repo["Repositório (edgex-fleet-config)"]
         C["compose.yaml"]
         A["app-mqtt-export.yaml"]
+        T["app-timescale-export.yaml"]
+        RU["rules.json"]
         F["fleet.env"]
         S["sites/(site)/site.env"]
         D["sites/(site)/devices.yaml"]
@@ -25,12 +27,16 @@ flowchart LR
     subgraph gw["Gateway: /opt/edgex"]
         GC["compose.yaml"]
         GA["app-mqtt-export.yaml"]
+        GT["app-timescale-export.yaml"]
+        GR["rules.json"]
         GE[".env"]
         GD["devices.yaml"]
         GP["profiles/"]
     end
     C --> GC
     A --> GA
+    T --> GT
+    RU --> GR
     F --> GE
     S --> GE
     D --> GD
@@ -40,9 +46,12 @@ flowchart LR
 
 - `compose.yaml` diz quais programas rodam e em que versão. É igual em todos os gateways.
 - `app-mqtt-export.yaml` diz para onde os dados são enviados. Também é igual em todos.
+- `app-timescale-export.yaml` e `rules.json` configuram os dois programas opcionais (gravação no banco TimescaleDB e regras). Vão para todos os gateways, mas só são usados se o programa estiver ligado em `fleet.env`. Veja [DADOS.md](DADOS.md).
 - `.env` junta o que vale para a frota inteira (`fleet.env`) com a identidade do gateway (`site.env`: planta, área e nome).
 - `devices.yaml` lista os equipamentos daquele gateway.
 - `profiles/` junta os profiles do catálogo da frota com os profiles exclusivos daquele gateway (por exemplo, o de um CLP).
+
+Senhas não estão no repositório. Quando um programa precisa de uma (o banco TimescaleDB, por exemplo), ela fica num arquivo `secrets.env` criado à mão no próprio gateway, ao lado do `compose.yaml`. O deploy nunca copia nem apaga esse arquivo.
 
 ## O deploy passo a passo
 
@@ -66,7 +75,7 @@ flowchart TD
 2. **Montagem.** O pacote é montado na sua máquina, em `.rendered/<site>/`. Com `--render-only` o deploy para aqui, e você pode olhar exatamente o que iria para o gateway.
 3. **Firewall.** O gateway está ligado a duas redes. O script se recusa a continuar se não houver uma regra de bloqueio impedindo que alguém use o gateway como ponte entre elas.
 4. **Cópia.** O pacote é copiado. Um profile apagado do repositório também some da pasta `profiles/` do gateway.
-5. **Partida.** Os programas são ligados ou atualizados. Em seguida o **config-sync** roda de novo: é um programa que roda uma vez e termina, e que cadastra os profiles e acerta a lista de equipamentos para ficar igual ao `devices.yaml` (cria os novos, atualiza os existentes e apaga os que saíram do arquivo).
+5. **Partida.** Os programas são ligados ou atualizados. Em seguida o **config-sync** roda de novo: é um programa que roda uma vez e termina, e que cadastra os profiles e acerta a lista de equipamentos para ficar igual ao `devices.yaml` (cria os novos, atualiza os existentes e apaga os que saíram do arquivo). Se o serviço de regras estiver ligado, ele também é recriado, porque só lê `rules.json` ao iniciar.
 6. **Verificações de saúde**, explicadas abaixo.
 
 ## O que cada verificação garante
@@ -133,7 +142,7 @@ flowchart LR
 
 Com `-o`, cada partida sobrescreve o core-keeper com a configuração da imagem. Assim, o que está no repositório e na imagem é sempre o que vale. A consequência, desejada: um ajuste feito à mão no gateway pela API (por exemplo, aumentar o nível de log) dura só até o próximo reinício. Mudanças permanentes se fazem no repositório.
 
-Usam `-o` os três programas de comunicação (Modbus, EtherNet/IP e ASCII) e o `app-mqtt-export`.
+Usam `-o` os três programas de comunicação (Modbus, EtherNet/IP e ASCII), o `app-mqtt-export` e o `app-timescale-export`. O serviço de regras segue a mesma ideia de outro jeito: a cada partida ele começa vazio e carrega `rules.json`.
 
 ## Versões das imagens
 

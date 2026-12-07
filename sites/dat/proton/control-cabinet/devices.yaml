@@ -21,3 +21,21 @@ deviceList:
       - { sourceName: "rf-status", interval: "1s", onChange: false }
       - { sourceName: "rf-analog", interval: "1s", onChange: true }
       - { sourceName: "safety-status", interval: "1s", onChange: false }
+
+  # NEC ion source, Modbus TCP via upstream device-modbus (profile from the EPICS IOC st.cmd).
+  # IOC: unit 1, timeout 1000 ms, polled every 100 ms. Address and port were IOC macros
+  # ($(IP_ADDR), $(TCP_PORT)) not present in the files received: see TODO.md "NEC ion source".
+  - name: "NEC-IonSource-01"
+    serviceName: "device-modbus"
+    profileName: "NEC-IonSource-Profile"
+    description: "NEC ion source of the proton accelerator (Modbus TCP)"
+    labels: ["modbus-tcp", "ion-source", "dat"]
+    protocols:
+      modbus-tcp:
+        Address: "ION_SOURCE_IP_ADDRESS"
+        Port: "502"
+        UnitID: "1"
+        Timeout: "1"
+        IdleTimeout: "5"
+    autoEvents:
+      - { sourceName: "ion-source-inputs", interval: "1s", onChange: false }

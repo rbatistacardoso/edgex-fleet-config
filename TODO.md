@@ -13,6 +13,26 @@ Profile converted once from the EPICS ether_ip IOC; it is now maintained by hand
 - [ ] **PLC address.** Set `Host` of `Accelerator-PLC-01` in `devices.yaml` (now `PLC_IP_ADDRESS`).
 - [ ] **Gateway host.** Add `dat/proton/control-cabinet <host>` to `gateways.txt` once the gateway's address is known; until then the site is not deployed.
 
+## NEC ion source (`sites/dat/proton/control-cabinet`, device `NEC-IonSource-01`)
+
+Profile built from `st.cmd` only. The `.db` files that came with it (`diagnostics`, `hvdeck`, `lebt`, `rf`, `safety`) are the EtherNet/IP PLC databases already converted into `accelerator-plc.yaml`; the ion source's own `inputs.db` and `outputs.db`, which `st.cmd` loads, were not included.
+
+- [ ] **Register names, units, scaling.** Get `inputs.db` and `outputs.db` from the IOC and rename `ReadInt0..5`, `WriteInt0..2` and `Bool0` (and the commands that list them), adding `units`, `scale` and limits. If the records use `asynUInt32Digital` with masks (st.cmd sets `PVDATATYPE=asynUInt32`), single bits of a register may be separate signals; device-modbus supports that with `attributes.bitOffset`.
+- [ ] **Coil write function.** `st.cmd` configures `WriteBOOL` with function 1 (read coils). It is probably 5 (write single coil). Confirm with the IOC owner before writing `Bool0` through EdgeX.
+- [ ] **Address and port.** Set `Address` (now `ION_SOURCE_IP_ADDRESS`) and confirm `Port` (`502` assumed; the IOC used `$(TCP_PORT)`).
+- [ ] **Poll rate.** The IOC polled every 100 ms; the autoEvent reads `ion-source-inputs` every 1 s. Confirm the rate actually needed.
+
+## Data export, rules and local run (added 2026-12-07)
+
+None of this has run against a real stack yet: the lint passes, `app-timescale-export` unit tests pass and its image builds, and eKuiper was checked to import `rules.json` with the pinned image. Next agent: start here.
+
+- [ ] **First local run.** `make run` (stop any other stack using the `edgex-gateway` container names first), then `make up PROFILES=rules,timescale` against a throwaway TimescaleDB (`timescale/timescaledb:2.32.2-pg16` loaded with `schema.sql`, `SSLMode: disable`) to see rows arrive and a stopped-then-started rule fire. Fix what breaks and note it here.
+- [ ] **Release `app-timescale-export`.** `compose.yaml` pins `app-timescale-export:1.1.0`, which is not published yet. Run `make release VERSION=1.1.0` in `edgex-platform` (it also publishes the other images as 1.1.0; bump them too) before enabling the `timescale` profile on any gateway.
+- [ ] **TimescaleDB layout.** Set `Host`, `Database`, `InsertSQL` and `Columns` in `app-timescale-export.yaml` once the database design is known; the shipped values are an example (`edgex-platform/app-services/app-timescale-export/schema.sql`). Decide whether every reading goes to the database or only some devices/resources (`DeviceNames`, `ResourceNames`).
+- [ ] **Store-and-forward retention.** `app-mqtt-export` drops an event after 100 retries x 30 s (about 50 min of outage); `app-timescale-export` retries forever (`MaxRetryCount: 0`), so a long outage grows the gateway's PostgreSQL until the disk fills. EdgeX has no size cap. Decide the accepted outage per destination and set `MaxRetryCount`/`RetryInterval` to match, and whether to monitor disk usage.
+- [ ] **Rules.** Write the real rules in `rules.json` (the example is stopped and log-only). Decide whether rules stay fleet-wide or some become per-site, and which actions they take (log, MQTT, core-command writes; writes to a device need the same care as the autoEvents rule).
+- [ ] **Credentials file.** `secrets.env` uses compose `env_file` with `required: false`, which needs Docker Compose 2.24 or later on every gateway. Confirm the gateways' version.
+
 ## Kept as is on purpose
 
 - **Inverted interlock logic.** `HolderVacIntlk-Mon` and `HolderArcIntlk-Mon` are `true` = Interlocked, unlike the other interlocks. Replicated from the IOC unchanged; there may be a reason. Revisit only with the PLC owner.

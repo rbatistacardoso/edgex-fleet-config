@@ -34,6 +34,8 @@ def lint_raw_compose() -> None:
 
 
 SITE_KEYS = ("SITE_PLANT", "SITE_AREA", "SITE_IPC")
+# Compose profiles of the optional services in compose.yaml, switched on by COMPOSE_PROFILES in fleet.env.
+OPTIONAL_PROFILES = ("timescale", "rules")
 # Values become MQTT topic levels and a client ID: no separators, wildcards or spaces.
 SITE_VALUE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -61,6 +63,8 @@ def lint_compose_via_docker(site_env: pathlib.Path) -> None:
         [
             "docker", "compose", "-f", str(compose_path),
             "--env-file", str(ROOT / "fleet.env"), "--env-file", str(site_env),
+            # Every profile, so optional services (timescale, rules) are checked even while disabled.
+            "--profile", "*",
             "config", "--format", "json",
         ],
         cwd=str(ROOT),
@@ -115,6 +119,9 @@ def lint_fleet_env() -> None:
     for key in SITE_KEYS:
         if key in fleet:
             fail(f"fleet.env must not define per-site key '{key}'")
+    for profile in filter(None, (p.strip() for p in fleet.get("COMPOSE_PROFILES", "").split(","))):
+        if profile not in OPTIONAL_PROFILES:
+            fail(f"fleet.env COMPOSE_PROFILES lists unknown profile '{profile}' (known: {', '.join(OPTIONAL_PROFILES)})")
 
 
 def lint_sites() -> None:
@@ -335,14 +342,33 @@ def lint_gateways() -> list[pathlib.Path]:
     return site_envs
 
 
+def lint_rules() -> None:
+    """rules.json is eKuiper's boot-time ruleset: streams/tables are SQL, each rule a JSON string."""
+    try:
+        ruleset = json.loads((ROOT / "rules.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        fail(f"rules.json is not valid JSON: {exc}")
+    for section in ("streams", "tables", "rules"):
+        if not isinstance(ruleset.get(section, {}), dict):
+            fail(f"rules.json '{section}' must be an object")
+    for rule_id, rule in ruleset.get("rules", {}).items():
+        try:
+            parsed = json.loads(rule)
+        except (TypeError, json.JSONDecodeError) as exc:
+            fail(f"rules.json rule '{rule_id}' must be a JSON string holding the rule: {exc}")
+        if parsed.get("id") != rule_id:
+            fail(f"rules.json rule '{rule_id}' has id {parsed.get('id')!r}; the key and the id must match")
+
+
 def main() -> None:
     lint_raw_compose()
+    lint_rules()
     lint_fleet_env()
     lint_sites()
     lint_profiles()
     for site_env in lint_gateways():
         lint_compose_via_docker(site_env)
-    print("edgex-fleet-config lint PASSED (ports, isolation, boundary, site, profile, autoEvents and gateway files valid).")
+    print("edgex-fleet-config lint PASSED (ports, isolation, boundary, site, profile, autoEvents, rules and gateway files valid).")
 
 
 if __name__ == "__main__":

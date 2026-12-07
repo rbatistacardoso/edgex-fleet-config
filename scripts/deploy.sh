@@ -3,7 +3,7 @@
 #
 #   scripts/deploy.sh                      # every gateway in gateways.txt, top to bottom
 #   scripts/deploy.sh plant-a/area-packaging/ipc-01 [...]   # only these sites
-#   scripts/deploy.sh --render-only [...]  # build .rendered/<site>/ bundles, no SSH
+#   scripts/deploy.sh --render-only [...]  # build .rendered/<site>/ bundles, no SSH (any site under sites/)
 #
 # Per gateway: preflight (firewall + deploy dir) -> rsync bundle -> docker compose up
 # -> re-run edgex-config-sync -> health gates (config-sync OK, every service stays up).
@@ -19,7 +19,8 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DEPLOY_DIR=${DEPLOY_DIR:-/opt/edgex}
 REMOTE_SUDO=${REMOTE_SUDO-sudo}
 SSH_USER=${SSH_USER:-}
-BUNDLE_FILES=(compose.yaml app-mqtt-export.yaml devices.yaml .env)
+# secrets.env is never part of the bundle: it is created by hand on the gateway (README "Credentials").
+BUNDLE_FILES=(compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env)
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -39,7 +40,11 @@ while read -r site host _; do
   fi
 done <"$ROOT/gateways.txt"
 for want in "$@"; do
-  printf '%s\n' "${targets[@]}" | cut -d' ' -f1 | grep -qxF "$want" || die "site '$want' is not listed in gateways.txt"
+  if ! printf '%s\n' "${targets[@]}" | cut -d' ' -f1 | grep -qxF "$want"; then
+    # Rendering needs no host, so any site can be rendered (used by `make` to run a site locally).
+    $render_only || die "site '$want' is not listed in gateways.txt"
+    targets+=("$want -")
+  fi
 done
 ((${#targets[@]} > 0)) || die "no gateways to deploy"
 
@@ -51,7 +56,7 @@ render_bundle() {
 
   rm -rf "$bundle"
   mkdir -p "$bundle/profiles"
-  command cp -f "$ROOT/compose.yaml" "$ROOT/app-mqtt-export.yaml" "$bundle/"
+  command cp -f "$ROOT/compose.yaml" "$ROOT/app-mqtt-export.yaml" "$ROOT/app-timescale-export.yaml" "$ROOT/rules.json" "$bundle/"
   command cp -f "$ROOT/sites/$site/devices.yaml" "$bundle/devices.yaml"
   cat "$ROOT/fleet.env" "$ROOT/sites/$site/site.env" >"$bundle/.env"
   # profiles/ = fleet catalog + this site's own profiles (lint guarantees no file or name collisions).
@@ -59,7 +64,7 @@ render_bundle() {
   for p in "$ROOT"/profiles/*.y*ml "$ROOT/sites/$site"/profiles/*.y*ml; do
     [[ -f $p ]] && command cp -f "$p" "$bundle/profiles/"
   done
-  chmod 644 "$bundle"/{compose.yaml,app-mqtt-export.yaml,devices.yaml} "$bundle"/profiles/*
+  chmod 644 "$bundle"/{compose.yaml,app-mqtt-export.yaml,app-timescale-export.yaml,rules.json,devices.yaml} "$bundle"/profiles/*
   chmod 755 "$bundle/profiles"
   chmod 600 "$bundle/.env"
 
@@ -86,6 +91,10 @@ cd "$1"
 docker compose up -d --pull missing --remove-orphans
 # edgex-config-sync reconciles devices.yaml into core-metadata; it is idempotent, so always re-run it.
 docker compose up -d --no-deps --force-recreate edgex-config-sync
+# eKuiper reads rules.json only at start, so recreate it (when enabled) to apply the current file.
+if docker compose config --services | grep -qx rules-engine; then
+  docker compose up -d --no-deps --force-recreate rules-engine
+fi
 
 # Wait 40 x 4 s = 160 s: longer than WAIT_TIMEOUT_SECONDS (120 s in compose.yaml), so config-sync
 # always gives up first and reports its own error. Keep this above that value if it changes.
