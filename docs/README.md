@@ -14,6 +14,8 @@ Este repositório descreve **o que roda em cada gateway da frota**: quais progra
 | [Equipamentos e sites](EQUIPAMENTOS.md) | como um equipamento é cadastrado: sites, `devices.yaml`, profiles e leituras automáticas |
 | [Para onde vão os dados](DADOS.md) | MQTT, banco TimescaleDB, store-and-forward e o serviço de regras |
 | [Como funciona o deploy](DEPLOY.md) | o que acontece quando os arquivos vão para um gateway e o que cada verificação garante |
+| [O deploy, comando por comando](DEPLOY-COMANDOS.md) | cada passo do deploy com o comando equivalente à mão, e como montar um gateway de teste com simulador e broker local |
+| [Usar um gateway ligado](USAR-O-GATEWAY.md) | ler um equipamento na hora pela API, ver os dados no broker, o que acontece quando o broker cai e como testar regras |
 | [Rodar na sua máquina](RODAR-LOCAL.md) | como subir o stack de um gateway no seu computador com `make` |
 | [Verificações automáticas](VERIFICACOES.md) | o que o lint confere antes de qualquer deploy, e por quê |
 

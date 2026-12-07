@@ -78,4 +78,4 @@ make clean
 
 ## Testar com um equipamento de mentira
 
-O `edgex-platform` tem simuladores (Modbus, EtherNet/IP, texto) que respondem como equipamentos reais. Para usá-los com um site daqui, aponte o endereço do equipamento para o simulador numa cópia do pacote montado, nunca no `devices.yaml` do repositório. Foi assim que a fonte de íons, o banco TimescaleDB e as regras foram testados de ponta a ponta (o roteiro está no [TODO.md](../TODO.md), na seção do teste local).
+O `edgex-platform` tem simuladores (Modbus, EtherNet/IP, texto) que respondem como equipamentos reais. Para usá-los com um site daqui, aponte o endereço do equipamento para o simulador numa cópia do pacote montado, nunca no `devices.yaml` do repositório. Foi assim que a fonte de íons, o banco TimescaleDB e as regras foram testados de ponta a ponta (o roteiro está no [TODO.md](../TODO.md), na seção do teste local). Os ajustes exatos para a fonte de íons, com um broker MQTT local, estão em [O deploy, comando por comando](DEPLOY-COMANDOS.md#um-gateway-de-teste-com-simulador-e-broker-local).

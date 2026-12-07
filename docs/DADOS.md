@@ -22,7 +22,7 @@ flowchart LR
     RE --> ACT["Ações: log, aviso, comando..."]
 ```
 
-Só chega ao barramento o que está nos `autoEvents` de cada equipamento em `devices.yaml`, ou seja, o que é lido de tempos em tempos sozinho. Uma leitura pedida na hora pela API volta só para quem pediu.
+Só chega ao barramento o que está nos `autoEvents` de cada equipamento em `devices.yaml`, ou seja, o que é lido de tempos em tempos sozinho. Uma leitura pedida na hora pela API volta só para quem pediu, a menos que o pedido inclua `ds-pushevent=true` (veja [Usar um gateway ligado](USAR-O-GATEWAY.md)).
 
 Os três destinos são independentes: cada app lê sua própria cópia de cada evento. Se o banco cair, o MQTT continua funcionando, e vice-versa.
 
