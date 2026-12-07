@@ -33,7 +33,7 @@ services:
       - no-new-privileges:true
 
   core-keeper:
-    image: edgexfoundry/core-keeper:${EDGEX_VERSION}
+    image: edgexfoundry/core-keeper:4.0.2
     container_name: edgex-core-keeper
     hostname: edgex-core-keeper
     depends_on:
@@ -56,7 +56,7 @@ services:
       - no-new-privileges:true
 
   core-common-config-bootstrapper:
-    image: edgexfoundry/core-common-config-bootstrapper:${EDGEX_VERSION}
+    image: edgexfoundry/core-common-config-bootstrapper:4.0.2
     container_name: edgex-core-common-config-bootstrapper
     hostname: edgex-core-common-config-bootstrapper
     command: ["/core-common-config-bootstrapper", "--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -75,7 +75,7 @@ services:
       - no-new-privileges:true
 
   core-metadata:
-    image: edgexfoundry/core-metadata:${EDGEX_VERSION}
+    image: edgexfoundry/core-metadata:4.0.2
     container_name: edgex-core-metadata
     hostname: edgex-core-metadata
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -96,7 +96,7 @@ services:
       - no-new-privileges:true
 
   core-data:
-    image: edgexfoundry/core-data:${EDGEX_VERSION}
+    image: edgexfoundry/core-data:4.0.2
     container_name: edgex-core-data
     hostname: edgex-core-data
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -117,7 +117,7 @@ services:
       - no-new-privileges:true
 
   core-command:
-    image: edgexfoundry/core-command:${EDGEX_VERSION}
+    image: edgexfoundry/core-command:4.0.2
     container_name: edgex-core-command
     hostname: edgex-core-command
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -143,7 +143,7 @@ services:
       - no-new-privileges:true
 
   device-modbus:
-    image: edgexfoundry/device-modbus:${DEVICE_MODBUS_VERSION}
+    image: edgexfoundry/device-modbus:4.0.2
     container_name: edgex-device-modbus
     hostname: edgex-device-modbus
     depends_on:
@@ -166,7 +166,7 @@ services:
       - no-new-privileges:true
 
   device-ethernetip:
-    image: ${REGISTRY}/device-ethernetip:${DEVICE_ETHERNETIP_VERSION}
+    image: ${REGISTRY:?REGISTRY not set}/device-ethernetip:1.0.0
     container_name: edgex-device-ethernetip
     hostname: edgex-device-ethernetip
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -190,7 +190,7 @@ services:
       - no-new-privileges:true
 
   device-ascii-stream:
-    image: ${REGISTRY}/device-ascii-stream:${DEVICE_ASCII_STREAM_VERSION}
+    image: ${REGISTRY:?REGISTRY not set}/device-ascii-stream:1.0.0
     container_name: edgex-device-ascii-stream
     hostname: edgex-device-ascii-stream
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
@@ -214,7 +214,7 @@ services:
       - no-new-privileges:true
 
   edgex-config-sync:
-    image: ${REGISTRY}/edgex-config-sync:${CONFIG_SYNC_VERSION}
+    image: ${REGISTRY:?REGISTRY not set}/edgex-config-sync:1.0.0
     container_name: edgex-config-sync
     depends_on:
       - core-metadata
@@ -223,11 +223,14 @@ services:
       - device-ascii-stream
     environment:
       CORE_METADATA_URL: http://edgex-core-metadata:59881
-      PROFILES_DIR: /profiles
+      # Profiles come from this repo (fleet catalog + this gateway's site profiles), not the ones baked
+      # into the image at /profiles, which are dev/test samples from edgex-platform.
+      PROFILES_DIR: /config/profiles
       DEVICES_FILE: /config/devices.yaml
       WAIT_TIMEOUT_SECONDS: "120"
     volumes:
       - ./devices.yaml:/config/devices.yaml:ro
+      - ./profiles:/config/profiles:ro
     networks:
       - edgex-network
     restart: "no"
@@ -235,7 +238,7 @@ services:
       - no-new-privileges:true
 
   app-mqtt-export:
-    image: edgexfoundry/app-service-configurable:${EDGEX_APP_VERSION}
+    image: edgexfoundry/app-service-configurable:4.0.2
     container_name: edgex-app-mqtt-export
     hostname: edgex-app-mqtt-export
     command: ["-cp=keeper.http://edgex-core-keeper:59890", "--registry", "-o"]
@@ -250,6 +253,9 @@ services:
       CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
       REGISTRY_HOST: edgex-core-keeper
       MESSAGEBUS_HOST: edgex-mqtt-broker
+      # Site identity from site.env (via .env). `:?` makes compose refuse to start if it is missing.
+      WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_TOPIC: "${SITE_PLANT:?SITE_PLANT not set}/${SITE_AREA:?SITE_AREA not set}/${SITE_IPC:?SITE_IPC not set}/{profilename}/{devicename}"
+      WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_CLIENTID: "edgex-${SITE_PLANT:?}-${SITE_AREA:?}-${SITE_IPC:?}"
     volumes:
       - ./app-mqtt-export.yaml:/res/mqtt-export/configuration.yaml:ro
     networks:

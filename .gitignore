@@ -4,3 +4,4 @@
 .idea/
 *.retry
 .rendered/
+*:Zone.Identifier

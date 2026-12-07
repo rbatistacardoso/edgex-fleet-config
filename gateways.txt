@@ -1,0 +1,3 @@
+# One gateway per line: <site_rel_path under sites/>  <ssh host or IP>
+# scripts/deploy.sh deploys them top to bottom, one at a time, and stops at the first failure.
+plant-a/area-packaging/ipc-01  172.16.20.11

@@ -1,6 +1,0 @@
-edgex_version: "4.0.2"
-edgex_app_version: "4.0.2"
-device_modbus_version: "4.0.2"
-device_ethernetip_version: "1.0.0"
-device_ascii_stream_version: "1.0.0"
-config_sync_version: "1.0.0"
