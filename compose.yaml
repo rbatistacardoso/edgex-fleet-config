@@ -146,6 +146,8 @@ services:
     image: edgexfoundry/device-modbus:4.0.2
     container_name: edgex-device-modbus
     hostname: edgex-device-modbus
+    # -o: overwrite this service's configuration in core-keeper from the image at every start (docs/DEPLOY.md).
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890", "-o"]
     depends_on:
       - core-common-config-bootstrapper
       - core-metadata
@@ -155,10 +157,6 @@ services:
       SERVICE_HOST: edgex-device-modbus
       DEVICE_PROFILESDIR: ""
       DEVICE_DEVICESDIR: ""
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
     networks:
       - edgex-network
     restart: always
@@ -169,7 +167,8 @@ services:
     image: ${REGISTRY:?REGISTRY not set}/device-ethernetip:1.0.0
     container_name: edgex-device-ethernetip
     hostname: edgex-device-ethernetip
-    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    # -o: overwrite this service's configuration in core-keeper from the image at every start (docs/DEPLOY.md).
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890", "-o"]
     depends_on:
       - core-common-config-bootstrapper
       - core-metadata
@@ -179,10 +178,6 @@ services:
       SERVICE_HOST: edgex-device-ethernetip
       DEVICE_PROFILESDIR: ""
       DEVICE_DEVICESDIR: ""
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
     networks:
       - edgex-network
     restart: always
@@ -193,7 +188,8 @@ services:
     image: ${REGISTRY:?REGISTRY not set}/device-ascii-stream:1.0.0
     container_name: edgex-device-ascii-stream
     hostname: edgex-device-ascii-stream
-    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    # -o: overwrite this service's configuration in core-keeper from the image at every start (docs/DEPLOY.md).
+    command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890", "-o"]
     depends_on:
       - core-common-config-bootstrapper
       - core-metadata
@@ -203,10 +199,6 @@ services:
       SERVICE_HOST: edgex-device-ascii-stream
       DEVICE_PROFILESDIR: ""
       DEVICE_DEVICESDIR: ""
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
     networks:
       - edgex-network
     restart: always
@@ -249,10 +241,6 @@ services:
       EDGEX_PROFILE: mqtt-export
       EDGEX_SECURITY_SECRET_STORE: "false"
       SERVICE_HOST: edgex-app-mqtt-export
-      CLIENTS_CORE_DATA_HOST: edgex-core-data
-      CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
-      REGISTRY_HOST: edgex-core-keeper
-      MESSAGEBUS_HOST: edgex-mqtt-broker
       # Site identity from site.env (via .env). `:?` makes compose refuse to start if it is missing.
       WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_TOPIC: "${SITE_PLANT:?SITE_PLANT not set}/${SITE_AREA:?SITE_AREA not set}/${SITE_IPC:?SITE_IPC not set}/{profilename}/{devicename}"
       WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_CLIENTID: "edgex-${SITE_PLANT:?}-${SITE_AREA:?}-${SITE_IPC:?}"
