@@ -175,6 +175,95 @@ def _read_profile(path: pathlib.Path) -> tuple[str, str]:
     return _strip_value(match.group(1)), resources.group(1)
 
 
+def _section(text: str, key: str) -> str:
+    """Body of a top-level YAML key (up to the next top-level key), or '' if absent."""
+    match = re.search(rf"^{key}:\s*\n(.*?)(?=^\S|\Z)", text, flags=re.MULTILINE | re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def _list_items(section: str) -> list[tuple[str, str]]:
+    """Split a YAML list of mappings into (name, item text), one per `- name:` entry at list level."""
+    first = re.search(r"^(\s*)-\s*name:", section, flags=re.MULTILINE)
+    if not first:
+        return []
+    indent = re.escape(first.group(1))
+    starts = [m.start() for m in re.finditer(rf"^{indent}-\s*name:", section, flags=re.MULTILINE)]
+    items = []
+    for start, end in zip(starts, starts[1:] + [len(section)]):
+        item = section[start:end]
+        name = re.match(r"\s*-\s*name:\s*(.+)$", item, flags=re.MULTILINE)
+        items.append((_strip_value(name.group(1)), item))
+    return items
+
+
+def _read_write(item: str) -> str | None:
+    values = re.findall(r"^\s*readWrite:\s*(.+)$", item, flags=re.MULTILINE)
+    return _strip_value(values[0]) if len(values) == 1 else None
+
+
+def _read_only_sources(path: pathlib.Path) -> tuple[set[str], dict[str, str]]:
+    """Return (read-only source names, {other source name: why it is not read-only}) of a profile."""
+    rel = path.relative_to(ROOT)
+    text = path.read_text(encoding="utf-8")
+    resources: dict[str, str] = {}
+    for name, item in _list_items(_section(text, "deviceResources")):
+        rw = _read_write(item)
+        if rw is None:
+            fail(f"{rel}: deviceResource '{name}' must have exactly one properties.readWrite")
+        resources[name] = rw
+
+    read_only = {name for name, rw in resources.items() if rw == "R"}
+    not_read_only = {name: f"resource with readWrite '{rw}'" for name, rw in resources.items() if rw != "R"}
+    for name, item in _list_items(_section(text, "deviceCommands")):
+        rw = _read_write(item)
+        if rw is None:
+            fail(f"{rel}: deviceCommand '{name}' must have exactly one readWrite")
+        operations = [_strip_value(r) for r in re.findall(r"^\s*-\s*deviceResource:\s*(.+)$", item, flags=re.MULTILINE)]
+        if not operations:
+            fail(f"{rel}: deviceCommand '{name}' has no resourceOperations")
+        unknown = [r for r in operations if r not in resources]
+        if unknown:
+            fail(f"{rel}: deviceCommand '{name}' uses unknown deviceResource(s) {', '.join(unknown)}")
+        writable = [r for r in operations if resources[r] != "R"]
+        if rw != "R":
+            not_read_only[name] = f"command with readWrite '{rw}'"
+        elif writable:
+            not_read_only[name] = f"command that includes written resource(s) {', '.join(writable)}"
+        else:
+            read_only.add(name)
+    return read_only, not_read_only
+
+
+def lint_auto_events(devices_file: pathlib.Path, available: dict[str, pathlib.Path]) -> None:
+    """Every autoEvent source must exist in the device's profile and be read-only (see CLAUDE.md)."""
+    rel = devices_file.relative_to(ROOT)
+    text = devices_file.read_text(encoding="utf-8")
+    devices = _list_items(_section(text, "deviceList"))
+    sources_total = len(re.findall(r"sourceName:", text))
+    if sources_total != sum(len(re.findall(r"sourceName:", item)) for _, item in devices):
+        fail(f"{rel}: found an autoEvents sourceName outside any device entry")
+
+    for device, item in devices:
+        profile = re.search(r"^\s*profileName:\s*(.+)$", item, flags=re.MULTILINE)
+        if not profile:
+            fail(f"{rel}: device '{device}' has no profileName")
+        profile_name = _strip_value(profile.group(1))
+        sources = [s.strip("\"'") for s in re.findall(r"sourceName:\s*(\"[^\"]*\"|'[^']*'|[^\s,}#]+)", item)]
+        if len(sources) != len(re.findall(r"\binterval:", item)):
+            fail(f"{rel}: device '{device}' has autoEvents whose interval/sourceName could not be paired")
+        if not sources or profile_name not in available:
+            continue  # an unknown profile is reported by lint_profiles
+        read_only, not_read_only = _read_only_sources(available[profile_name])
+        for source in sources:
+            if source in not_read_only:
+                fail(
+                    f"{rel}: device '{device}' autoEvent source '{source}' is a {not_read_only[source]}; "
+                    "autoEvents must only read (see CLAUDE.md)"
+                )
+            if source not in read_only:
+                fail(f"{rel}: device '{device}' autoEvent source '{source}' is not in profile '{profile_name}'")
+
+
 def lint_profiles() -> None:
     """Catalog (profiles/) + per-site (sites/<site>/profiles/) must resolve every device's profileName."""
     catalog: dict[str, pathlib.Path] = {}
@@ -217,6 +306,7 @@ def lint_profiles() -> None:
                         f"{available[profile].relative_to(ROOT)}: every deviceResource of an EtherNet/IP "
                         f"profile needs attributes.tagName ({n_tags} of {n_resources} have one)"
                     )
+        lint_auto_events(devices_file, available)
 
 
 def lint_gateways() -> list[pathlib.Path]:
@@ -252,7 +342,7 @@ def main() -> None:
     lint_profiles()
     for site_env in lint_gateways():
         lint_compose_via_docker(site_env)
-    print("edgex-fleet-config lint PASSED (ports, isolation, boundary, site, profile and gateway files valid).")
+    print("edgex-fleet-config lint PASSED (ports, isolation, boundary, site, profile, autoEvents and gateway files valid).")
 
 
 if __name__ == "__main__":
