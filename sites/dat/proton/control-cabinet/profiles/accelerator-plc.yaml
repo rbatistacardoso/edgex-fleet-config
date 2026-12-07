@@ -1,0 +1,832 @@
+# Converted once from the EPICS ether_ip IOC (diagnostics, hvdeck, lebt, rf, safety); maintained by hand.
+# attributes.onam/znam document the EPICS state names (the driver ignores them).
+# attributes.pulseMs reproduces the bo HIGH field; device-ethernetip ignores it until it supports pulses.
+name: "Accelerator-PLC-Profile"
+manufacturer: "Rockwell Automation"
+model: "Logix5000"
+description: "PLC tags converted from the EPICS ether_ip IOC database"
+labels:
+  - "ethernetip"
+  - "epics-ioc"
+
+deviceResources:
+  - name: "LEBTFCClose-Cmd"
+    description: "Close LEBT faraday cup cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_FC_CLOSE"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTFCOpen-Cmd"
+    description: "Open LEBT faraday cup cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_FC_OPEN"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTFCClosed-Mon"
+    description: "Is LEBT faraday cup closed"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_FC_CLOSED"
+      onam: "Closed"
+      znam: "Opened"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "L30DegFCClose-Cmd"
+    description: "Close 30deg line faraday cup cmd"
+    isHidden: false
+    attributes:
+      tagName: "L30Degree_FC_CLOSE"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "L30DegFCOpen-Cmd"
+    description: "Open 30deg line faraday cup cmd"
+    isHidden: false
+    attributes:
+      tagName: "L30Degree_FC_OPEN"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "L30DegFCClosed-Mon"
+    description: "Is 30deg line faraday cup closed"
+    isHidden: false
+    attributes:
+      tagName: "L30Degree_FC_CLOSED"
+      onam: "Closed"
+      znam: "Opened"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "IonSrcIntlkActive-Mon"
+    description: "Ion source interlock is active"
+    isHidden: false
+    attributes:
+      tagName: "IONSRC_INTLK_ACTIVE"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "IonSrcIntlkRst-Cmd"
+    description: "Reset ion source interlock cmd"
+    isHidden: false
+    attributes:
+      tagName: "IONSRC_INTLK_RST"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "SysMainIntlk-Mon"
+    description: "System general interlock"
+    isHidden: false
+    attributes:
+      tagName: "SYS_MAIN_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "HolderVacIntlk-Mon"
+    description: "Holder board indicates vacuum intlk"
+    isHidden: false
+    attributes:
+      tagName: "HOLDER_VAC_TRUE"
+      onam: "Interlocked"
+      znam: "OK"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "HolderArcIntlk-Mon"
+    description: "Holder board indicates vacuum intlk"
+    isHidden: false
+    attributes:
+      tagName: "HOLDER_ARC_TRUE"
+      onam: "Interlocked"
+      znam: "OK"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTVacIntlk-Mon"
+    description: "LEBT vacuum interlock is active"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTVacIntlkRst-Cmd"
+    description: "Reset LEBT vacuum interlock cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_INTLK_RST"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTVacGVClose-Cmd"
+    description: "Close LEBT gate valve cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_GV_CLOSE"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTVacGVOpen-Cmd"
+    description: "Open LEBT gate valve cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_GV_OPEN"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTVacGVClosed-Mon"
+    description: "Is LEBT gate valve closed"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_GV_CLOSED"
+      onam: "Closed"
+      znam: "Opened"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTVacMVClosed-Mon"
+    description: "Is LEBT manual valve closed"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_MV_CLOSED"
+      onam: "Closed"
+      znam: "Opened"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTVacTurboPumpOn-Mon"
+    description: "Is LEBT vacuum turbo pump on"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_TURBOPUMP_ON"
+      onam: "On"
+      znam: "Off"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTVacTurboPumpErr-Mon"
+    description: "Is LEBT vacuum turbo pump in error"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_TURBOPUMP_ERR"
+      onam: "True"
+      znam: "False"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTVacTurboPumpSpd-Mon"
+    description: "LEBT vacuum turbo pump speed"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_VAC_TURBOPUMP_SPD"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "LEBTExtLensPSIntlkActive-Mon"
+    description: "Is LEBT interlock active"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_INTLKACTIVE"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTExtLensPSForceIntlk-Cmd"
+    description: "Force LEBT external lens intlk cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_FORCEINTLK"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTExtLensPSHVEnbl-Cmd"
+    description: "Enable LEBT external lens HV"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_HVENBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTExtLensPSHVDsbl-Cmd"
+    description: "Disable LEBT external lens HV"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_HVDSBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTExtLensPSHVStatus-Mon"
+    description: "LEBT external lens HV status"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_HVSTATUS"
+      onam: "Status OK"
+      znam: "Status Fault"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "LEBTExtLensPSVolt-SP"
+    description: "LEBT external lens voltage"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_VOLT"
+    properties:
+      valueType: "Float32"
+      readWrite: "RW"
+      units: "kV"
+      minimum: "0"
+      maximum: "30"
+
+  - name: "LEBTExtLensPSVolt-RB"
+    description: "LEBT external lens voltage RB"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_VOLT_RB"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+      units: "kV"
+
+  - name: "LEBTExtLensPSCurr-RB"
+    description: "LEBT external lens current RB"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_CURR_RB"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "LEBTExtLensPSIntlkRst-Cmd"
+    description: "Reset LEBT external lens intlk cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_EXTLENS_PS_INTLKRST"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTIntlkRst-Cmd"
+    description: "Reset LEBT interlock cmd"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_INTLK_RST"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "LEBTIntlkActive-Mon"
+    description: "Is LEBT interlock active"
+    isHidden: false
+    attributes:
+      tagName: "LEBT_INTLK_ACTIVE"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "ArcDetecIntlk-Mon"
+    description: "Arc detector interlock"
+    isHidden: false
+    attributes:
+      tagName: "ARC_DETEC_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "ArcDetecTempIntlk-Mon"
+    description: "Arc detector temp interlock"
+    isHidden: false
+    attributes:
+      tagName: "ARC_DETEC_TEMP_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFTowerBarRotIntlk-Mon"
+    description: "RF Tower bar rot interlock"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR_ROT_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFTowerLoadRotIntlk-Mon"
+    description: "RF Tower load rot interlock"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_LOAD_ROT_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFTowerTempIntlk-Mon"
+    description: "RF tower temperature intlk"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_TEMP_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFTowerPwrEnbl-Cmd"
+    description: "RF tower power enable"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_PWR_ENBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "RFTowerPinEnbl-Cmd"
+    description: "RF tower pin enable"
+    isHidden: false
+    attributes:
+      tagName: "SwPIN_RF_TOWER_ENBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "RFTowerPinDsbl-Cmd"
+    description: "RF tower pin disable"
+    isHidden: false
+    attributes:
+      tagName: "SwPIN_RF_TOWER_DSBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "RFTowerPwrDsbl-Cmd"
+    description: "RF tower power disable"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_PWR_DSBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "RFTowerPwrEnbl-Sts"
+    description: "RF tower power enable sts"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_PWR_ENBL_RB"
+      onam: "Enabled"
+      znam: "Disabled"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFTowerThermoIntlk-Mon"
+    description: "RF tower thermostat intlk"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_THERMO_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFTowerBar01Temp-Mon"
+    description: "RF tower bar 01 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR01_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar02Temp-Mon"
+    description: "RF tower bar 02 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR02_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar03Temp-Mon"
+    description: "RF tower bar 03 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR03_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar04Temp-Mon"
+    description: "RF tower bar 04 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR04_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar05Temp-Mon"
+    description: "RF tower bar 05 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR05_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar06Temp-Mon"
+    description: "RF tower bar 06 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR06_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar07Temp-Mon"
+    description: "RF tower bar 07 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR07_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar08Temp-Mon"
+    description: "RF tower bar 08 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR08_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar09Temp-Mon"
+    description: "RF tower bar 09 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR09_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFTowerBar10Temp-Mon"
+    description: "RF tower bar 10 temperature"
+    isHidden: false
+    attributes:
+      tagName: "RF_TOWER_BAR10_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQPinIntlk-Mon"
+    description: "RFQ Pin interlock"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PIN_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQRotIntlkActive-Mon"
+    description: "Is RFQ interlock active"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_ROT_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQArcDetecIntlk-Mon"
+    description: "RFQ Arc detection intlk"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_ARC_DETEC_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQTempIntlk-Mon"
+    description: "RFQ temperature intlk"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_TEMP_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQVacIntlk-Mon"
+    description: "RFQ Vacuum interlock"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_VAC_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQPSEnbl-Cmd"
+    description: "RFQ AC/DC PS enable"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PS_ENBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "RFQPSDsbl-Cmd"
+    description: "RFQ AC/DC PS disable"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PS_DSBL"
+      pulseMs: "500"
+    properties:
+      valueType: "Bool"
+      readWrite: "W"
+
+  - name: "RFQPSEnbl-Sts"
+    description: "RFQ PS Status"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PS_ENBL_RB"
+      onam: "Enabled"
+      znam: "Disabled"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQPSRotIntlk-Mon"
+    description: "RFQ PS rot interlock"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PS_ROT_INTLK"
+      onam: "OK"
+      znam: "Interlocked"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "RFQPSVolt-Mon"
+    description: "RFQ PS voltage mon"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PS_VOLT"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQPSCurr-Mon"
+    description: "RFQ PS current mon"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_PS_CURR"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQInputTemp-Mon"
+    description: "RFQ LEBT temperature 1"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_INPUT_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQCenterTemp-Mon"
+    description: "RFQ cell 2 temperature 1"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_CENTER_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQCouplerTemp-Mon"
+    description: "RFQ coupler temperature"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_COUPLER_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQOutputTemp-Mon"
+    description: "RFQ cell 3 temperature 1"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_OUTPUT_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQInputSintTemp-Mon"
+    description: "RFQ temperature 5"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_SINT_INPUT_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "RFQSintOutputTemp-Mon"
+    description: "RFQ temperature 6"
+    isHidden: false
+    attributes:
+      tagName: "RFQ_SINT_OUTPUT_TEMP"
+    properties:
+      valueType: "Float32"
+      readWrite: "R"
+
+  - name: "SftyFenceDoorOpen-Mon"
+    description: "Safety Fence Door Open"
+    isHidden: false
+    attributes:
+      tagName: "SFTY_FENCE_DOOR_OPEN"
+      onam: "Door Open"
+      znam: "Door Closed"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "SftyFenceEStopActive-Mon"
+    description: "Safety Fence Emergency Stop Active"
+    isHidden: false
+    attributes:
+      tagName: "SFTY_FENCE_ESTOP_ACTIVE"
+      onam: "Ok"
+      znam: "Stop Emergency"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+  - name: "SftyPwrGndBarConn-Mon"
+    description: "High Voltage Power Ground Bar Connected"
+    isHidden: false
+    attributes:
+      tagName: "SFTY_PWR_GNDBAR_CONN"
+      onam: "Connected"
+      znam: "Disconnected"
+    properties:
+      valueType: "Bool"
+      readWrite: "R"
+
+deviceCommands:
+  - name: "diagnostics-status"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "LEBTFCClosed-Mon"
+      - deviceResource: "L30DegFCClosed-Mon"
+
+  - name: "hvdeck-status"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "IonSrcIntlkActive-Mon"
+      - deviceResource: "SysMainIntlk-Mon"
+
+  - name: "lebt-status"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "HolderVacIntlk-Mon"
+      - deviceResource: "HolderArcIntlk-Mon"
+      - deviceResource: "LEBTVacIntlk-Mon"
+      - deviceResource: "LEBTVacGVClosed-Mon"
+      - deviceResource: "LEBTVacMVClosed-Mon"
+      - deviceResource: "LEBTVacTurboPumpOn-Mon"
+      - deviceResource: "LEBTVacTurboPumpErr-Mon"
+      - deviceResource: "LEBTExtLensPSIntlkActive-Mon"
+      - deviceResource: "LEBTExtLensPSHVStatus-Mon"
+      - deviceResource: "LEBTIntlkActive-Mon"
+
+  - name: "lebt-analog"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "LEBTVacTurboPumpSpd-Mon"
+      - deviceResource: "LEBTExtLensPSVolt-RB"
+      - deviceResource: "LEBTExtLensPSCurr-RB"
+
+  - name: "rf-status"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "ArcDetecIntlk-Mon"
+      - deviceResource: "ArcDetecTempIntlk-Mon"
+      - deviceResource: "RFTowerBarRotIntlk-Mon"
+      - deviceResource: "RFTowerLoadRotIntlk-Mon"
+      - deviceResource: "RFTowerTempIntlk-Mon"
+      - deviceResource: "RFTowerPwrEnbl-Sts"
+      - deviceResource: "RFTowerThermoIntlk-Mon"
+      - deviceResource: "RFQPinIntlk-Mon"
+      - deviceResource: "RFQRotIntlkActive-Mon"
+      - deviceResource: "RFQArcDetecIntlk-Mon"
+      - deviceResource: "RFQTempIntlk-Mon"
+      - deviceResource: "RFQVacIntlk-Mon"
+      - deviceResource: "RFQPSEnbl-Sts"
+      - deviceResource: "RFQPSRotIntlk-Mon"
+
+  - name: "rf-analog"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "RFTowerBar01Temp-Mon"
+      - deviceResource: "RFTowerBar02Temp-Mon"
+      - deviceResource: "RFTowerBar03Temp-Mon"
+      - deviceResource: "RFTowerBar04Temp-Mon"
+      - deviceResource: "RFTowerBar05Temp-Mon"
+      - deviceResource: "RFTowerBar06Temp-Mon"
+      - deviceResource: "RFTowerBar07Temp-Mon"
+      - deviceResource: "RFTowerBar08Temp-Mon"
+      - deviceResource: "RFTowerBar09Temp-Mon"
+      - deviceResource: "RFTowerBar10Temp-Mon"
+      - deviceResource: "RFQPSVolt-Mon"
+      - deviceResource: "RFQPSCurr-Mon"
+      - deviceResource: "RFQInputTemp-Mon"
+      - deviceResource: "RFQCenterTemp-Mon"
+      - deviceResource: "RFQCouplerTemp-Mon"
+      - deviceResource: "RFQOutputTemp-Mon"
+      - deviceResource: "RFQInputSintTemp-Mon"
+      - deviceResource: "RFQSintOutputTemp-Mon"
+
+  - name: "safety-status"
+    readWrite: "R"
+    isHidden: false
+    resourceOperations:
+      - deviceResource: "SftyFenceDoorOpen-Mon"
+      - deviceResource: "SftyFenceEStopActive-Mon"
+      - deviceResource: "SftyPwrGndBarConn-Mon"

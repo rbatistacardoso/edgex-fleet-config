@@ -1,0 +1,23 @@
+deviceList:
+  - name: "Accelerator-PLC-01"
+    serviceName: "device-ethernetip"
+    profileName: "Accelerator-PLC-Profile"
+    description: "Proton accelerator PLC (tags converted from the EPICS ether_ip IOC)"
+    labels:
+      - "ethernetip"
+      - "dat"
+    protocols:
+      ethernetip:
+        Host: "PLC_IP_ADDRESS"   # TODO.md: set the PLC IP address
+        Port: "44818"
+        Slot: "0"
+        TimeoutMs: "3000"
+    # Read-only commands only: resources written to the device never go in autoEvents (see README).
+    autoEvents:
+      - { sourceName: "diagnostics-status", interval: "1s", onChange: false }
+      - { sourceName: "hvdeck-status", interval: "1s", onChange: false }
+      - { sourceName: "lebt-status", interval: "1s", onChange: false }
+      - { sourceName: "lebt-analog", interval: "1s", onChange: true }
+      - { sourceName: "rf-status", interval: "1s", onChange: false }
+      - { sourceName: "rf-analog", interval: "1s", onChange: true }
+      - { sourceName: "safety-status", interval: "1s", onChange: false }
