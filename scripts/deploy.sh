@@ -6,7 +6,8 @@
 #   scripts/deploy.sh --render-only [...]  # build .rendered/<site>/ bundles, no SSH
 #
 # Per gateway: preflight (firewall + deploy dir) -> rsync bundle -> docker compose up
-# -> re-run edgex-config-sync -> health gates. Stops at the first failing gateway.
+# -> re-run edgex-config-sync -> health gates (config-sync OK, every service stays up).
+# Stops at the first failing gateway.
 #
 # Environment:
 #   SSH_USER     remote user (default: your SSH config / current user)
@@ -86,8 +87,10 @@ docker compose up -d --pull missing --remove-orphans
 # edgex-config-sync reconciles devices.yaml into core-metadata; it is idempotent, so always re-run it.
 docker compose up -d --no-deps --force-recreate edgex-config-sync
 
+# Wait 40 x 4 s = 160 s: longer than WAIT_TIMEOUT_SECONDS (120 s in compose.yaml), so config-sync
+# always gives up first and reports its own error. Keep this above that value if it changes.
 echo "waiting for edgex-config-sync to finish..."
-for _ in $(seq 30); do
+for _ in $(seq 40); do
   state=$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-config-sync)
   case $state in
     exited:0) echo "edgex-config-sync: OK"; break ;;
@@ -97,13 +100,26 @@ for _ in $(seq 30); do
 done
 [[ $state == exited:0 ]] || { docker logs --tail 50 edgex-config-sync >&2; echo "edgex-config-sync timed out ($state)" >&2; exit 1; }
 
-echo "waiting for core-metadata ping..."
-for _ in $(seq 10); do
-  if curl -fsS -o /dev/null http://127.0.0.1:59881/api/v3/ping; then echo "core-metadata: OK"; exit 0; fi
-  sleep 3
-done
-echo "core-metadata did not answer /api/v3/ping on 127.0.0.1:59881" >&2
-exit 1
+# Every long-running service must be running and must not restart during a 15 s window.
+# One-shot services exit by design and are skipped.
+snapshot() {
+  docker compose ps -a -q | xargs docker inspect -f '{{.Name}} {{.State.Status}} {{.RestartCount}}' \
+    | sed 's#^/##' | grep -vE '^(edgex-config-sync|edgex-core-common-config-bootstrapper) ' | sort
+}
+echo "checking that every service stays up..."
+before=$(snapshot)
+sleep 15
+after=$(snapshot)
+# Joined line: name status_before restarts_before status_after restarts_after
+bad=$(join <(echo "$before") <(echo "$after") | awk '$4 != "running" || $5 != $3 {print $1}')
+if [[ -n $bad ]]; then
+  for c in $bad; do
+    echo "--- $c is not running steadily (now: $(grep "^$c " <<<"$after" | cut -d' ' -f2-), restarts before: $(grep "^$c " <<<"$before" | cut -d' ' -f3))" >&2
+    docker logs --tail 30 "$c" >&2
+  done
+  exit 1
+fi
+echo "all services: OK"
 EOF
 )
 
