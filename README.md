@@ -15,7 +15,7 @@ Declarative production topology and per-gateway physical configuration for the E
 - `gateways.txt` — Which gateways exist: `<site_rel_path> <host>`, deployed top to bottom.
 - `scripts/deploy.sh` — Deploys over SSH, one gateway at a time (see below).
 - `scripts/lint_fleet.py` — CI guardrail enforcing `127.0.0.1:` port binding, zero cross-repo path coupling, valid site, gateway and profile files, and read-only `autoEvents` sources.
-- `docs/` — Plain-language guides in Portuguese, with diagrams. Start with [docs/DEPLOY.md](docs/DEPLOY.md) for how a deploy works and what each check proves, and [docs/DADOS.md](docs/DADOS.md) for where data goes (MQTT, TimescaleDB, store-and-forward, rules).
+- `docs/` — Plain-language wiki in Portuguese, with diagrams; index at [docs/README.md](docs/README.md). Start with [docs/DEPLOY.md](docs/DEPLOY.md) for how a deploy works and what each check proves, and [docs/DADOS.md](docs/DADOS.md) for where data goes (MQTT, TimescaleDB, store-and-forward, rules).
 
 ## How a gateway is built
 
@@ -37,6 +37,17 @@ Each gateway runs from `/opt/edgex` containing:
 **Where profiles come from.** The profiles baked into the `edgex-config-sync` image are the `edgex-platform` OEM profile catalog: templates for anyone using the device services, not used in production. Production profiles live only in this repo and may diverge from the catalog on purpose. PLC profiles are 1:1 with a device and exist only here, under `sites/<site>/profiles/`.
 
 A profile removed from the repo leaves the gateway's `profiles/` folder, but core-metadata keeps it. That is harmless: no device uses it.
+
+## Credentials
+
+Passwords never go in the repository. A program that needs one reads it from `/opt/edgex/secrets.env` on the gateway (mode 600, created by hand, never copied or deleted by the deploy). Each line is an EdgeX environment override of the program's `InsecureSecrets`, for example for `app-timescale-export`:
+
+```
+WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_USERNAME=...
+WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_PASSWORD=...
+```
+
+Today only `app-timescale-export` loads `secrets.env` (compose `env_file`, `required: false`, needs Docker Compose 2.24+). For local runs, a gitignored `secrets.env` at the repository root is copied into the bundle by `make render`.
 
 ## Run a site locally
 
@@ -99,11 +110,6 @@ Options are set through environment variables: `SSH_USER`, `REMOTE_SUDO` (defaul
 - **Upgrade images:** a published image tag is never rebuilt (`--pull missing` would never fetch a rebuilt tag on a gateway that already has it). Release a new version from `edgex-platform` (`make release VERSION=x.y.z`), then bump the pinned tags in `compose.yaml`, deploy one gateway first, then the rest.
 - **Enable MQTT authentication:** set `AuthMode` and `SecretName: "mqtt"` in `app-mqtt-export.yaml`, and supply the credentials on each gateway outside the repo (for example an `env_file:` with `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_USERNAME` / `..._PASSWORD`).
 - **Turn on an optional service:** add its profile to `COMPOSE_PROFILES` in `fleet.env` (`timescale`, `rules`, or both, comma-separated) and deploy.
-- **Write readings to TimescaleDB:** set `Host`, `Database`, `InsertSQL` and `Columns` in `app-timescale-export.yaml` (the valid field names are listed there), create the table (example: `edgex-platform/app-services/app-timescale-export/schema.sql`), put the credentials in each gateway's `/opt/edgex/secrets.env` (mode 600):
-  ```
-  WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_USERNAME=...
-  WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_PASSWORD=...
-  ```
-  then enable the `timescale` profile.
+- **Write readings to TimescaleDB:** set `Host`, `Database`, `InsertSQL` and `Columns` in `app-timescale-export.yaml` (the valid field names are listed there), create the table (example: `edgex-platform/app-services/app-timescale-export/schema.sql`), put the credentials in each gateway's `secrets.env` (see [Credentials](#credentials)), then enable the `timescale` profile.
 - **Add or change a rule:** edit `rules.json` (each rule is a JSON string whose `id` matches its key; `"triggered": false` creates it stopped) and deploy. The deploy recreates `rules-engine`, which imports the file into an empty data directory, so rules created through the eKuiper API (`127.0.0.1:59720` on the gateway) do not survive a restart.
 - **Tune store-and-forward:** `Writable.StoreAndForward` in each app's YAML (`RetryInterval`; `MaxRetryCount`, where `0` retries forever). See [docs/DADOS.md](docs/DADOS.md).

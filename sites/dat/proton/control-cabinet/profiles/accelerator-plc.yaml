@@ -281,8 +281,8 @@ deviceResources:
       valueType: "Float32"
       readWrite: "RW"
       units: "kV"
-      minimum: "0"
-      maximum: "30"
+      minimum: 0
+      maximum: 30
 
   - name: "LEBTExtLensPSVolt-RB"
     description: "LEBT external lens voltage RB"

@@ -1,6 +1,6 @@
 # Para onde vão os dados
 
-Este guia explica o caminho de uma leitura, do equipamento até fora do gateway: o envio por MQTT, a gravação no banco TimescaleDB, o que acontece quando o destino está fora do ar (store-and-forward) e o serviço de regras. Para os comandos, veja o [README](../README.md).
+Este guia explica o caminho de uma leitura, do equipamento até fora do gateway: o envio por MQTT, a gravação no banco TimescaleDB, o que acontece quando o destino está fora do ar (store-and-forward) e o serviço de regras. Para os comandos, veja o [README](../README.md). Volte à [página inicial](README.md) para os outros assuntos.
 
 Palavras que aparecem bastante:
 - **Leitura:** um valor medido, por exemplo "tensão = 12,5 V às 10:31:02".

@@ -271,11 +271,24 @@ def lint_auto_events(devices_file: pathlib.Path, available: dict[str, pathlib.Pa
                 fail(f"{rel}: device '{device}' autoEvent source '{source}' is not in profile '{profile_name}'")
 
 
+# EdgeX v4 decodes these properties as numbers; a quoted value makes core-metadata reject the whole profile.
+NUMERIC_PROPERTIES = ("minimum", "maximum", "scale", "offset", "base", "mask", "shift")
+QUOTED_NUMBER_RE = re.compile(rf"^\s*({'|'.join(NUMERIC_PROPERTIES)}):\s*[\"']", flags=re.MULTILINE)
+
+
+def lint_profile_numbers(path: pathlib.Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    for match in QUOTED_NUMBER_RE.finditer(text):
+        lineno = text.count("\n", 0, match.start()) + 1
+        fail(f"{path.relative_to(ROOT)}:{lineno} quotes '{match.group(1)}'; EdgeX needs a number (e.g. 30, not \"30\")")
+
+
 def lint_profiles() -> None:
     """Catalog (profiles/) + per-site (sites/<site>/profiles/) must resolve every device's profileName."""
     catalog: dict[str, pathlib.Path] = {}
     catalog_files = _profile_files(ROOT / "profiles")
     for path in catalog_files:
+        lint_profile_numbers(path)
         name, _ = _read_profile(path)
         if name in catalog:
             fail(f"profile name '{name}' defined twice: {catalog[name].relative_to(ROOT)} and {path.relative_to(ROOT)}")
@@ -289,6 +302,7 @@ def lint_profiles() -> None:
             rel = path.relative_to(ROOT)
             if path.name in catalog_filenames:
                 fail(f"{rel} has the same file name as a catalog profile in profiles/")
+            lint_profile_numbers(path)
             name, _ = _read_profile(path)
             if name in available:
                 fail(f"{rel} redefines profile '{name}' (already in {available[name].relative_to(ROOT)})")

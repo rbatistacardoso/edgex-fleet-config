@@ -1,6 +1,6 @@
 # Como funciona o deploy
 
-Este guia explica, sem entrar no código, o que acontece quando você roda `scripts/deploy.sh`: o que cada gateway recebe, em que ordem as coisas acontecem e o que cada verificação garante. Para os comandos, veja o [README](../README.md).
+Este guia explica, sem entrar no código, o que acontece quando você roda `scripts/deploy.sh`: o que cada gateway recebe, em que ordem as coisas acontecem e o que cada verificação garante. Para os comandos, veja o [README](../README.md). Volte à [página inicial](README.md) para os outros assuntos.
 
 Palavras que aparecem bastante:
 - **Gateway:** o computador industrial instalado na planta, que conversa com os equipamentos de um lado e com a rede da empresa do outro.
