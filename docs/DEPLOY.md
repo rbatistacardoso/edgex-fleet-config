@@ -113,7 +113,7 @@ sequenceDiagram
     end
 ```
 
-Ficam de fora os dois programas que rodam uma vez e terminam por natureza: o config-sync e o que grava a configuração comum (`core-common-config-bootstrapper`).
+O deploy também verifica que o programa único `edgex-core-common-config-bootstrapper` terminou com código `0`, que containers com healthcheck (como o `postgres`) estão `healthy` e recria os exportadores (`app-mqtt-export`, `app-timescale-export` quando ativo) e o `rules-engine` (quando ativo) para que edições nos arquivos montados entrem em vigor. O `edgex-config-sync` roda de forma síncrona no profile `sync` (`docker compose --profile sync run --rm --no-deps edgex-config-sync`), evitando encerrá-lo no meio da execução.
 
 ### O que as verificações não garantem
 
@@ -154,8 +154,8 @@ Para atualizar:
 
 ```mermaid
 flowchart LR
-    A["edgex-platform: make release VERSION=1.1.0"] --> B[Imagens novas publicadas no registry]
-    B --> C["edgex-fleet-config: troca 1.0.0 por 1.1.0 no compose.yaml"]
+    A["edgex-platform: ajusta version em stack/manifest.yaml e roda make release"] --> B[Imagens novas publicadas no registry]
+    B --> C["edgex-fleet-config: atualiza STACK_VERSION no fleet.env"]
     C --> D[Deploy em um gateway primeiro]
     D --> E[Deploy no resto da frota]
 ```

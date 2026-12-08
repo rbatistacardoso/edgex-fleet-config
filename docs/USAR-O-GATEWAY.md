@@ -192,7 +192,7 @@ Depois disso, a `lab-ion-source-10s` some e a regra de exemplo volta parada. A A
 
 ## Limpar o cadastro
 
-O `edgex-config-sync` apaga só os equipamentos que ele mesmo criou. Um equipamento que sobrou de um teste antigo no mesmo banco (por exemplo, quando outro stack com o mesmo nome de projeto rodou antes na máquina) continua cadastrado e gera erros de conexão no log. Para removê-lo:
+O `edgex-config-sync` apaga só os equipamentos marcados com a etiqueta `fleet-managed` (os gerenciados pelo `devices.yaml`). Um equipamento que sobrou de um teste antigo no mesmo banco sob outro nome (por exemplo, quando outro stack com o mesmo nome de projeto rodou antes na máquina) continua cadastrado e gera erros de conexão no log. Para removê-lo:
 
 ```bash
 curl -s -X DELETE http://127.0.0.1:59881/api/v3/device/name/<equipamento>; echo

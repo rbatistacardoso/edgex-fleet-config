@@ -50,7 +50,7 @@ Se a tabela mudar, muda-se só o arquivo, sem mexer no programa. Se `Columns` e 
 
 Dá também para gravar só alguns equipamentos ou variáveis (`DeviceNames`, `ResourceNames`). Vazio significa "tudo".
 
-A senha do banco não fica no repositório: ela vai no arquivo `secrets.env` do gateway (veja o README).
+A senha do banco não fica no repositório: ela vai no arquivo `secrets.env` do gateway (veja [Configure where readings go](../README.md#configure-where-readings-go)).
 
 **Para ligar:** preencher endereço e nome do banco em `app-timescale-export.yaml`, criar a tabela, colocar a senha no `secrets.env` de cada gateway e incluir `timescale` em `COMPOSE_PROFILES` no `fleet.env`.
 

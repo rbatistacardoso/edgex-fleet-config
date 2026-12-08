@@ -18,7 +18,7 @@ flowchart LR
 
 ## Antes de começar
 
-- Docker com Docker Compose.
+- Docker com Docker Compose 2.24 ou superior.
 - O repositório `edgex-platform` ao lado deste, na mesma pasta (é de onde vêm os programas feitos por nós). Se estiver em outro lugar, informe com `PLATFORM=caminho`.
 - Nenhum outro stack EdgeX ligado na máquina: os containers têm os mesmos nomes que num gateway, então só um pode rodar de cada vez.
 

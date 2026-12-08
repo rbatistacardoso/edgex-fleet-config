@@ -113,44 +113,40 @@ O `edgex-config-sync` roda uma vez e termina. Ele cadastra os profiles e deixa a
 sudo docker compose up -d --no-deps --force-recreate edgex-config-sync
 ```
 
-Se o serviço de regras estiver ligado, o deploy também o recria, porque ele só lê `rules.json` ao iniciar:
+O deploy também recria `app-mqtt-export` (e, quando ativos, `app-timescale-export` e `rules-engine`), porque eles leem os arquivos montados ao iniciar:
 
 ```bash
-sudo docker compose up -d --no-deps --force-recreate rules-engine
+sudo docker compose up -d --no-deps --force-recreate app-mqtt-export
 ```
 
-Para acompanhar o cadastro:
+Depois roda o `edgex-config-sync` de forma síncrona no profile `sync`:
 
 ```bash
-docker logs edgex-config-sync
+sudo docker compose --profile sync run --rm --no-deps edgex-config-sync
 ```
 
-O log mostra cada profile aceito, os equipamentos criados, atualizados ou apagados e termina com `edgex-config-sync completed successfully`. Ele apaga só os equipamentos que ele mesmo criou. Um equipamento cadastrado à mão, ou que sobrou de um teste antigo no mesmo banco, continua lá.
+A saída mostra cada profile aceito, os equipamentos criados, atualizados ou apagados e termina com `edgex-config-sync completed successfully`. Ele apaga só os equipamentos marcados com a etiqueta `fleet-managed` (os gerenciados pelo `devices.yaml`). Um equipamento cadastrado à mão sob outro nome, ou que sobrou de um teste antigo no mesmo banco, continua lá.
 
 ## 7. Verificar a saúde
 
-O deploy faz duas verificações. À mão, são estas.
-
-**O config-sync terminou bem:**
+O deploy verifica o `edgex-core-common-config-bootstrapper` (`exited:0`) e se todos os programas de longa duração permanecem `running` (e `healthy` quando têm healthcheck) sem reiniciar. À mão:
 
 ```bash
-docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-config-sync
+docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-core-common-config-bootstrapper
 ```
 
-Tem de dar `exited:0`. Ele pode levar até 120 s esperando os outros programas.
-
-**Nenhum programa está caindo e voltando.** Tire duas "fotos" com 15 segundos de intervalo e compare o número de reinícios:
+**Nenhum programa está caindo e voltando.** Tire duas "fotos" com 15 segundos de intervalo e compare o estado e o número de reinícios:
 
 ```bash
-cd /opt/edgex && sudo docker compose ps -a -q | xargs docker inspect -f '{{.Name}} {{.State.Status}} {{.RestartCount}}'
+cd /opt/edgex && sudo docker compose ps -a -q | xargs -r docker inspect -f '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.RestartCount}}'
 ```
 
-Todos devem estar `running` com o mesmo número nas duas fotos. Os únicos que terminam por natureza são `edgex-config-sync` e `edgex-core-common-config-bootstrapper`.
+Todos os serviços contínuos devem estar `running` com o mesmo número nas duas fotos. O único que termina por natureza e fica parado é `edgex-core-common-config-bootstrapper` (`edgex-config-sync` é removido automaticamente por `--rm`).
 
 **O cadastro está certo:**
 
 ```bash
-curl -s 'http://127.0.0.1:59881/api/v3/device/all?limit=-1' | python3 -c 'import sys,json; [print(d["name"], d["serviceName"], d["operatingState"]) for d in json.load(sys.stdin)["devices"]]'
+curl -s 'http://127.0.0.1:59881/api/v3/device/all?limit=-1' | python3 -c 'import sys,json; [print(d["name"], d["serviceName"], d["operatingState"]) for d in (json.load(sys.stdin).get("devices") or [])]'
 ```
 
 Cada equipamento do `devices.yaml` deve aparecer com o seu programa de comunicação e `UP`. Isso não prova que o equipamento responde: um instrumento desligado só aparece como erro de leitura no log do programa de comunicação.

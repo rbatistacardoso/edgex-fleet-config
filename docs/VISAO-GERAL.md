@@ -41,7 +41,7 @@ flowchart TD
     subgraph nucleo["Núcleo do EdgeX"]
         MD["core-metadata: cadastro de equipamentos e profiles"]
         CMD["core-command: leituras e escritas sob demanda"]
-        CD["core-data"]
+        CD["core-data: persiste eventos e leituras quando habilitado"]
         KP["core-keeper: configuração de cada programa"]
         BUS(("Barramento interno (mqtt-broker)"))
         PG[("postgres: banco do próprio gateway")]
@@ -65,6 +65,7 @@ flowchart TD
 | `device-ascii-stream` | Conversa com instrumentos que falam por texto, como os medidores de vácuo MKS. Feito por nós |
 | `core-metadata` | O cadastro: quais equipamentos existem, de que tipo são, como alcançá-los |
 | `core-command` | Atende pedidos na hora ("leia agora", "escreva este valor") |
+| `core-data` | Recebe os eventos do barramento e guarda o histórico local no banco quando habilitado |
 | `core-keeper` | Guarda a configuração de cada programa |
 | `mqtt-broker` | O barramento interno: os programas de comunicação publicam ali, os apps leem dali. Não sai do gateway |
 | `postgres` | O banco do próprio gateway: cadastro, configuração e eventos guardados pelo store-and-forward |
@@ -85,7 +86,7 @@ flowchart LR
     end
     REG[("Registry de imagens")]
     subgraph fleet["edgex-fleet-config: a configuração"]
-        CMP["compose.yaml fixa a versão de cada imagem"]
+        CMP["fleet.env (STACK_VERSION) + compose.yaml fixam as versões"]
         CFG["sites, profiles, envio de dados, regras"]
     end
     GW["Gateways"]
@@ -97,7 +98,7 @@ flowchart LR
 
 - O **edgex-platform** é onde se escreve e testa o software. Ele publica imagens com número de versão.
 - Este repositório **não tem código de programa**: ele escolhe quais versões usar e descreve a configuração de cada gateway.
-- Para atualizar um programa: publica-se uma versão nova no `edgex-platform` e troca-se o número dela no `compose.yaml` daqui. O passo a passo está em [DEPLOY.md](DEPLOY.md#versões-das-imagens).
+- Para atualizar um programa: publica-se uma versão nova no `edgex-platform` (`make release`) e atualiza-se `STACK_VERSION` no `fleet.env` daqui. O passo a passo está em [DEPLOY.md](DEPLOY.md#versões-das-imagens).
 
 ## Um princípio: o repositório é a verdade
 
@@ -106,4 +107,4 @@ Quase tudo o que um gateway faz vem deste repositório, e é reaplicado a cada d
 - a lista de equipamentos é acertada para ficar igual ao `devices.yaml`;
 - as regras são recarregadas do `rules.json` a cada partida.
 
-Por isso, um ajuste feito à mão num gateway dura só até o próximo reinício. Mudanças permanentes se fazem aqui. A única exceção de propósito são as senhas, que nunca entram no repositório (`secrets.env`, veja o README).
+Por isso, um ajuste feito à mão num gateway dura só até o próximo reinício. Mudanças permanentes se fazem aqui. A única exceção de propósito são as senhas, que nunca entram no repositório (`secrets.env`, veja [Configure where readings go](../README.md#configure-where-readings-go)).

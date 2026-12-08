@@ -1,6 +1,6 @@
 # edgex-fleet-config
 
-See `README.md` for structure and deploy, and `TODO.md` for open work (update it when an item is done or a new one appears).
+See `README.md` for structure and deploy, `AGENTS.md` for documentation writing guidelines, and `TODO.md` for open work (update it when an item is done or a new one appears).
 
 ## Rules
 

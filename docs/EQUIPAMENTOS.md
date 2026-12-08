@@ -59,7 +59,7 @@ Cada equipamento tem:
 - o **endereço** (IP e porta, e outros detalhes do tipo de comunicação);
 - as **leituras automáticas** (`autoEvents`).
 
-A cada deploy, o `edgex-config-sync` deixa o cadastro do gateway igual a esta lista: cria os equipamentos novos, atualiza os que mudaram e apaga os que saíram do arquivo. Ele só apaga equipamentos que ele mesmo criou (os marcados como `fleet-managed`), nunca um cadastrado à mão por outra pessoa.
+A cada deploy, o `edgex-config-sync` deixa o cadastro do gateway igual a esta lista: cria os equipamentos novos, atualiza os que mudaram e apaga os que saíram do arquivo. Ele só apaga equipamentos marcados com a etiqueta `fleet-managed` (os gerenciados pelo `devices.yaml`), nunca um cadastrado à mão sob outro nome.
 
 ## Leituras automáticas e leituras sob demanda
 
@@ -93,7 +93,7 @@ O lint confere isso em todo `devices.yaml`: se um `autoEvent` apontar para algo 
 |---|---|---|---|
 | `Accelerator-PLC-01` | `device-ethernetip` | Convertido do IOC EPICS ether_ip | Endereço do CLP, tipos das tags, comandos de pulso |
 | `NEC-IonSource-01` | `device-modbus` | Mapa de registradores do `st.cmd` do IOC Modbus | Nomes reais dos valores (arquivos `inputs.db`/`outputs.db`), endereço |
-| Medidores MKS 937A/937B | `device-ascii-stream` | Manuais e IOC StreamDevice | Endereços, nova versão do programa para o 937B |
+| `MKS-937A-01`, `MKS-937B-01` | `device-ascii-stream` | Manuais e IOC StreamDevice | Endereços, publicação da imagem com suporte a `SEMICOLON_FF` para o 937B |
 
 A lista completa e atualizada de pendências está no [TODO.md](../TODO.md).
 

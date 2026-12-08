@@ -1,115 +1,94 @@
 # edgex-fleet-config
 
-Declarative production topology and per-gateway physical configuration for the EdgeX Foundry v4 dual-homed IoT gateway fleet, plus an SSH deploy script.
+An industrial gateway is the computer that reads measurements from equipment on the plant network and sends commands back to it. The software that does this comes from `edgex-platform` and uses EdgeX Foundry v4. This repository tells each gateway which equipment it serves, how to reach it and which readings to publish. It also contains the script that installs that configuration on the gateway.
 
-## Structure
+For example, the packaging gateway reads from a CompactLogix controller called `Pkg-CompactLogix-01`. If the controller moves to a new IP address, change its `Host` in the gateway’s device list. That entry also asks the EtherNet/IP driver to read `PlcTelemetry` every five seconds. The controller’s *device profile* defines which readings that command returns and maps each one to a tag in the PLC program. For example, it maps the reading `MotorSpeed` to the tag `Motor_Speed`. [Packaging gateway device list](sites/plant-a/area-packaging/ipc-01/devices.yaml) · [Controller profile](sites/plant-a/area-packaging/ipc-01/profiles/pkg-compactlogix-01.yaml)
 
-- `compose.yaml` — Single production EdgeX v4 stack combining official EdgeX images with custom images (`device-ethernetip`, `device-ascii-stream`, `edgex-config-sync`, `app-timescale-export`) and untouched upstream `device-modbus`. All image tags are pinned here. Site identity is injected into `app-mqtt-export` as EdgeX environment overrides (MQTT topic and client ID). Optional services sit behind compose profiles: `timescale` (`app-timescale-export`) and `rules` (eKuiper `rules-engine`).
-- `app-mqtt-export.yaml` — Static export pipeline config (broker, Store-and-Forward), identical on every gateway.
-- `app-timescale-export.yaml` — Static config of the TimescaleDB writer: database address, `InsertSQL` + `Columns` (table layout as configuration), filters, Store-and-Forward.
-- `rules.json` — eKuiper streams and rules, imported at every `rules-engine` start.
-- `fleet.env` — Fleet-wide variables (`REGISTRY`, `COMPOSE_PROFILES` = optional services to run).
-- `Makefile` — Runs one site's stack on this machine (`make run`); see [Run a site locally](#run-a-site-locally).
-- `profiles/` — Device profile catalog: reusable profiles for purchased instruments with a fixed variable map (e.g. ASCII stream, Modbus meters). Deployed to every gateway.
-- `sites/<plant>/<area>/<ipc>/` — Per-gateway physical identity: `devices.yaml` (devices reconciled by `edgex-config-sync`), `site.env` (`SITE_PLANT`, `SITE_AREA`, `SITE_IPC` only) and optional `profiles/` for profiles that belong to this gateway only (typically one per PLC program, 1:1 with a device).
-- `gateways.txt` — Which gateways exist: `<site_rel_path> <host>`, deployed top to bottom.
-- `scripts/deploy.sh` — Deploys over SSH, one gateway at a time (see below).
-- `scripts/lint_fleet.py` — CI guardrail enforcing `127.0.0.1:` port binding, zero cross-repo path coupling, valid site, gateway and profile files, and read-only `autoEvents` sources.
-- `docs/` — Plain-language wiki in Portuguese, with diagrams; index at [docs/README.md](docs/README.md). Start with [docs/DEPLOY.md](docs/DEPLOY.md) for how a deploy works and what each check proves, and [docs/DADOS.md](docs/DADOS.md) for where data goes (MQTT, TimescaleDB, store-and-forward, rules).
+The gateway can then publish those readings over MQTT. Applications subscribe to a topic on an MQTT broker to receive them. For this controller, the topic is `plant-a/area-packaging/ipc-01/CompactLogix-PLC-Profile/Pkg-CompactLogix-01`. The first three parts come from the gateway’s identity in `site.env`. The last two identify the profile and the device that produced the readings. [Packaging gateway identity](sites/plant-a/area-packaging/ipc-01/site.env)
 
-## How a gateway is built
+## Change the equipment attached to a gateway
 
-Each gateway runs from `/opt/edgex` containing:
+Find the gateway under `sites/<plant>/<area>/<ipc>/`, where `<ipc>` identifies the industrial computer. Its `devices.yaml` has an entry for each device. When adding equipment, set `serviceName` to the driver that speaks its protocol, `profileName` to the name declared inside the profile, and `protocols` to the connection settings for that driver.
 
-| File on gateway | Source in repo |
-|---|---|
-| `compose.yaml` | `compose.yaml` |
-| `app-mqtt-export.yaml` | `app-mqtt-export.yaml` |
-| `app-timescale-export.yaml` | `app-timescale-export.yaml` |
-| `rules.json` | `rules.json` |
-| `devices.yaml` | `sites/<site>/devices.yaml` |
-| `.env` | `fleet.env` + `sites/<site>/site.env`, concatenated |
-| `profiles/` | `profiles/*` + `sites/<site>/profiles/*`, merged |
-| `secrets.env` (optional) | Not in the repo: created by hand on the gateway, never copied or deleted by the deploy |
+Put a profile in the shared [profiles directory](profiles/) when its register or command map belongs to an instrument model. For a programmable controller (PLC), the available signals usually depend on the program loaded onto that particular controller. Keep its profile in the gateway’s own `profiles/` directory. For EtherNet/IP, each resource needs an `attributes.tagName` that matches the tag in the PLC program. [Packaging controller profile](sites/plant-a/area-packaging/ipc-01/profiles/pkg-compactlogix-01.yaml)
 
-`edgex-config-sync` uploads `profiles/` and then reconciles `devices.yaml` into core-metadata. There is no templating: compose reads `.env` and fails to start if `REGISTRY` or any `SITE_*` value is missing.
+Use the device’s `autoEvents` to choose what the gateway reads periodically and how often. Each `sourceName` must identify a read-only resource or a read-only device command. Keep writable resources (`W` or `RW`), such as setpoints, out of this schedule. To monitor a setpoint, use its read-only feedback signal. Applications can still request individual readings through the EdgeX `core-command` service. Set `ds-pushevent=true` on a request if the resulting reading should also go onto the EdgeX message bus for exporters to receive.
 
-**Where profiles come from.** The profiles baked into the `edgex-config-sync` image are the `edgex-platform` OEM profile catalog: templates for anyone using the device services, not used in production. Production profiles live only in this repo and may diverge from the catalog on purpose. PLC profiles are 1:1 with a device and exist only here, under `sites/<site>/profiles/`.
+To add a gateway, create its directory with a device list and a `site.env` containing `SITE_PLANT`, `SITE_AREA` and `SITE_IPC`. Then add its path relative to `sites/` and its SSH hostname or IP address on one line in [gateways.txt](gateways.txt). The deployment script visits those hosts in file order.
 
-A profile removed from the repo leaves the gateway's `profiles/` folder, but core-metadata keeps it. That is harmless: no device uses it.
+## Review what a gateway will receive
 
-## Credentials
+From the repository root, run the following command to prepare the packaging gateway’s files on your machine. It requires Docker Compose and runs the same configuration checks as a deployment.
 
-Passwords never go in the repository. A program that needs one reads it from `/opt/edgex/secrets.env` on the gateway (mode 600, created by hand, never copied or deleted by the deploy). Each line is an EdgeX environment override of the program's `InsecureSecrets`, for example for `app-timescale-export`:
-
-```
-WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_USERNAME=...
-WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_PASSWORD=...
+```bash
+scripts/deploy.sh --render-only plant-a/area-packaging/ipc-01
 ```
 
-Today only `app-timescale-export` loads `secrets.env` (compose `env_file`, `required: false`, needs Docker Compose 2.24+). For local runs, a gitignored `secrets.env` at the repository root is copied into the bundle by `make render`.
+Open `.rendered/plant-a/area-packaging/ipc-01/`. This directory holds the files the gateway will run from under `/opt/edgex`. Make edits in the source files because each render rebuilds the directory.
+
+| File in the generated directory | Where its contents come from |
+| --- | --- |
+| `compose.yaml` | The shared [Compose file](compose.yaml) (kept in sync with `edgex-platform/stack/compose.yaml`) selects the service images and pins upstream EdgeX tags plus `${STACK_VERSION}` for custom images. |
+| `devices.yaml` | The selected gateway’s device list. |
+| `profiles/` | The shared profiles plus the profiles specific to this gateway. These are the production definitions. The example profiles in `edgex-platform/dev/profiles/` can evolve independently. |
+| `.env` | The script joins [fleet.env](fleet.env), which sets `REGISTRY`, `STACK_VERSION`, and optional services, with the gateway’s `site.env`. Compose reads the result and reports an error if any required value is missing. |
+| `app-mqtt-export.yaml`, `app-timescale-export.yaml`, `rules.json` | The exporter settings and processing rules from the repository root. Each gateway receives the same files. |
+
+Omit the site argument to generate directories for every host in `gateways.txt`. To run just the checks used in CI, run `python3 scripts/lint_fleet.py`. It checks the gateway inventory, site files, profiles and scheduled readings, runs `edgex-config-sync validate` per site when available, and catches service ports exposed beyond `127.0.0.1` and paths that depend on another checkout.
 
 ## Run a site locally
 
-`make` runs one site's stack on this machine exactly as a gateway runs it, without SSH or the firewall check. It builds the custom images from a sibling `edgex-platform` checkout under the tags pinned in `compose.yaml` (so nothing is pulled from `REGISTRY` for them), renders the bundle into `.rendered/<site>/` and starts it.
+With Docker Compose 2.24 or later and an `edgex-platform` checkout alongside this repository, you can run the packaging configuration on your own machine.
 
 ```bash
-make run
 make run SITE=plant-a/area-packaging/ipc-01
-make up PROFILES=rules,timescale
 make check
-make down
 ```
 
-`make help` lists every target. Variables: `SITE` (default `dat/proton/control-cabinet`), `PLATFORM` (default `../edgex-platform`), `PROFILES` (overrides `COMPOSE_PROFILES`). A gitignored `secrets.env` at the repository root is copied into the local bundle. The images are built from the platform checkout as it is, which may differ from the published version with the same tag. The compose project and container names are the same as on a gateway, so only one such stack can run on a machine at a time.
+`make run` checks the files, builds the custom images, prepares the selected directory and starts the services locally. The drivers use the equipment addresses in that site’s device list. `make check` asks the EdgeX device registry (`core-metadata`) for its registered devices. Look for `Pkg-CompactLogix-01` alongside `device-ethernetip`. This check confirms registration even if your machine cannot reach the controller.
 
-## Validation
+Without `SITE`, Make selects `dat/proton/control-cabinet`. Set `PLATFORM` if your platform checkout is somewhere other than `../edgex-platform`. The local build uses the source currently in that checkout and gives the images the tags in `compose.yaml`, so their contents can differ from the published images. All sites use the same container names. Stop one before starting another.
 
-Run the CI guardrail linter before merging changes (needs Docker Compose):
 ```bash
-python3 scripts/lint_fleet.py
+make down SITE=plant-a/area-packaging/ipc-01
 ```
 
-Build the bundles locally without touching any gateway, to review them in `.rendered/<site>/`:
-```bash
-scripts/deploy.sh --render-only
-```
+This keeps the EdgeX database. Run `make help` for other targets, including how to inspect logs.
 
-## Deploy
+## Deploy to a gateway
 
-Requires SSH access to the gateways and `rsync` on both ends. Gateways need Docker Compose v2 and `iptables`.
+You need SSH access to the target, `rsync` on both machines, and Docker Compose 2.24 or later and `iptables` on the gateway. To apply a change to the packaging gateway, run this from the repository root.
 
-Deploy every gateway in `gateways.txt`:
-```bash
-scripts/deploy.sh
-```
-
-Deploy specific gateways only:
 ```bash
 scripts/deploy.sh plant-a/area-packaging/ipc-01
 ```
 
-For each gateway, in order, stopping the whole rollout at the first failure:
+1. The script checks the configuration and prepares the files locally. Over SSH, it looks for a `DROP` in the gateway’s `DOCKER-USER` or `FORWARD` firewall chain before creating `/opt/edgex`. This is a prerequisite for a gateway connected to both the plant and IT networks. Verifying isolation between the interfaces requires checking which traffic the firewall actually drops.
+2. The script copies the files with `rsync`, sets `.env` to mode `600` and mirrors the profiles directory. Removing a profile here removes its file on the gateway. EdgeX can retain a previously registered profile in `core-metadata`.
+3. Docker Compose starts the services with `--pull missing --remove-orphans`, recreates `app-mqtt-export` (and, when enabled, `app-timescale-export` and `rules-engine`) so bind-mounted config edits take effect, and then runs `edgex-config-sync` synchronously (`--profile sync run --rm --no-deps`) to load profiles and reconcile `devices.yaml`.
+4. Look for `edgex-config-sync: OK` followed by `all services: OK`. The sync job allows 120 seconds for dependencies such as drivers and metadata to become ready. The script verifies that `edgex-core-common-config-bootstrapper` exited `0` and that every long-running service stays running (and healthy when it defines a healthcheck) with no restarts over 15 seconds. A failed check prints diagnostic logs and stops the rollout.
 
-1. **Preflight:** refuse to deploy unless iptables has a DROP rule in `DOCKER-USER` or `FORWARD` (IT↔OT forwarding blocked), then create `/opt/edgex`.
-2. **Copy** the bundle with `rsync` (`.env` is mode 600; `profiles/` is mirrored, so removed profiles leave the gateway).
-3. **Start:** `docker compose up -d --pull missing --remove-orphans`, then re-run the one-shot `edgex-config-sync` so `devices.yaml` is reconciled into core-metadata.
-4. **Health gates:** `edgex-config-sync` must exit 0 within 160 s (longer than its own `WAIT_TIMEOUT_SECONDS` of 120 s, so it reports its own error first; it has already waited for core-metadata and each device service). Then every long-running service must be running and must not restart during a 15 s window; otherwise the deploy prints that container's logs and fails.
+Run `scripts/deploy.sh` without arguments to deploy every listed gateway. Set `SSH_USER` to choose the remote account, `REMOTE_SUDO` to change the default `sudo` prefix (use an empty value for root), or `DEPLOY_DIR` to change the installation directory.
 
-The device services and `app-mqtt-export` start with `-o`, so their configuration in core-keeper is rewritten from the image at every start. A new image's configuration always takes effect; settings changed at runtime through the API are lost at the next restart, on purpose. See [docs/DEPLOY.md](docs/DEPLOY.md).
+The drivers, MQTT exporter and TimescaleDB exporter start with `-o`, which tells them to overwrite their settings in the EdgeX configuration service (`core-keeper`) at startup. Make lasting changes in the configuration the services load at startup. Changes made through the runtime API last only until the next restart. [Deployment walkthrough in Portuguese](docs/DEPLOY.md)
 
-Options are set through environment variables: `SSH_USER`, `REMOTE_SUDO` (default `sudo`; set it empty when connecting as root), `DEPLOY_DIR` (default `/opt/edgex`).
+When upgrading custom images, update `version` in `edgex-platform/stack/manifest.yaml`, commit, and run `make release` in `edgex-platform`, then update `STACK_VERSION` in [fleet.env](fleet.env) (and sync `compose.yaml` from `edgex-platform/stack/` if the topology changed). A gateway downloads an image only when its tag is missing locally, so reusing a published tag can leave gateways running different code. Deploy the new version to one gateway first, then roll it out to the rest.
 
-## Common changes
+## Configure where readings go
 
-- **Add a gateway:** create `sites/<plant>/<area>/<ipc>/` with `devices.yaml` and `site.env`, and add a line to `gateways.txt`.
-- **Change a gateway's devices:** edit its `devices.yaml` and deploy that gateway.
-- **Choose what is exported:** list in each device's `autoEvents` only what should be monitored continuously; those readings go to the external MQTT broker. Everything else stays on demand through core-command, which does not publish to the message bus unless the request sets `ds-pushevent=true`. **Rule: resources written to the device (`readWrite` `W` or `RW`, e.g. setpoints and commands) never go in `autoEvents`**; an `autoEvent` source is a read-only resource or a read-only deviceCommand. Monitor a setpoint through its readback instead.
-- **Add a PLC:** put its profile in `sites/<site>/profiles/` (every EtherNet/IP resource needs `attributes.tagName`) and its device in `devices.yaml`.
-- **Add a purchased instrument type:** put its profile in `profiles/` so every gateway can use it.
-- **Upgrade images:** a published image tag is never rebuilt (`--pull missing` would never fetch a rebuilt tag on a gateway that already has it). Release a new version from `edgex-platform` (`make release VERSION=x.y.z`), then bump the pinned tags in `compose.yaml`, deploy one gateway first, then the rest.
-- **Enable MQTT authentication:** set `AuthMode` and `SecretName: "mqtt"` in `app-mqtt-export.yaml`, and supply the credentials on each gateway outside the repo (for example an `env_file:` with `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_USERNAME` / `..._PASSWORD`).
-- **Turn on an optional service:** add its profile to `COMPOSE_PROFILES` in `fleet.env` (`timescale`, `rules`, or both, comma-separated) and deploy.
-- **Write readings to TimescaleDB:** set `Host`, `Database`, `InsertSQL` and `Columns` in `app-timescale-export.yaml` (the valid field names are listed there), create the table (example: `edgex-platform/app-services/app-timescale-export/schema.sql`), put the credentials in each gateway's `secrets.env` (see [Credentials](#credentials)), then enable the `timescale` profile.
-- **Add or change a rule:** edit `rules.json` (each rule is a JSON string whose `id` matches its key; `"triggered": false` creates it stopped) and deploy. The deploy recreates `rules-engine`, which imports the file into an empty data directory, so rules created through the eKuiper API (`127.0.0.1:59720` on the gateway) do not survive a restart.
-- **Tune store-and-forward:** `Writable.StoreAndForward` in each app's YAML (`RetryInterval`; `MaxRetryCount`, where `0` retries forever). See [docs/DADOS.md](docs/DADOS.md).
+**MQTT.** Set the external broker in [app-mqtt-export.yaml](app-mqtt-export.yaml). Compose supplies a topic prefix and MQTT client ID from each gateway’s identity. If the broker requires authentication, set `AuthMode` and `SecretName: "mqtt"` and pass `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_USERNAME` and `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_PASSWORD` to the exporter through a gateway-local environment file. Add that file to the MQTT service’s `env_file` in Compose. Only the TimescaleDB exporter currently loads `secrets.env`.
+
+**TimescaleDB.** To save readings in a database, create the destination table first. The platform checkout has an example in `app-services/app-timescale-export/schema.sql`. Set `Host` and `Database` in the exporter configuration, then use `InsertSQL` and `Columns` to map reading fields to the table. The file also lists the available fields and filters. [TimescaleDB exporter configuration](app-timescale-export.yaml)
+
+Create `/opt/edgex/secrets.env` by hand on each gateway with mode `600` and replace the placeholders below with the database credentials. Keep passwords outside Git. Deployment preserves this file. For a local run, `make render` copies a gitignored `secrets.env` from the repository root into the generated directory if present.
+
+```dotenv
+WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_USERNAME=...
+WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_PASSWORD=...
+```
+
+**Processing rules.** To process events on the gateway, define streams and rules for eKuiper in [rules.json](rules.json). Each rule is a JSON string whose `id` matches its key. Set `"triggered": false` to create the rule in a stopped state. At startup the engine imports this file into an empty data directory. Save lasting changes here because rules added through the gateway’s eKuiper API at `127.0.0.1:59720` disappear on restart.
+
+To start the database exporter or rules engine, set `COMPOSE_PROFILES` in `fleet.env` to `timescale`, `rules` or `rules,timescale` and deploy. For a local run with images already built, use `make up SITE=plant-a/area-packaging/ipc-01 PROFILES=rules,timescale`.
+
+If a destination becomes unavailable, each exporter’s `Writable.StoreAndForward` settings control how it retries delivery. Set `RetryInterval` for the time between attempts and `MaxRetryCount` for the retry limit. A limit of `0` retries indefinitely. The Portuguese wiki follows a reading through the gateway and explains how to check delivery. [Data flow](docs/DADOS.md) · [Wiki index](docs/README.md)
