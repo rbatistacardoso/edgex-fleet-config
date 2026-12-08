@@ -6,3 +6,5 @@
 .rendered/
 *:Zone.Identifier
 secrets.env
+__pycache__/
+*.py[cod]

@@ -19,7 +19,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DEPLOY_DIR=${DEPLOY_DIR:-/opt/edgex}
 REMOTE_SUDO=${REMOTE_SUDO-sudo}
 SSH_USER=${SSH_USER:-}
-# secrets.env is never part of the bundle: it is created by hand on the gateway (README "Credentials").
+# secrets.env is never part of the bundle: it is created by hand on the gateway (README "Configure where readings go").
 BUNDLE_FILES=(compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env)
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -30,17 +30,20 @@ if [[ ${1:-} == --render-only ]]; then
   render_only=true
   shift
 fi
+for arg in "$@"; do
+  [[ $arg == -* ]] && die "unknown option '$arg' (usage: scripts/deploy.sh [--render-only] [site ...])"
+done
 
 # Read gateways.txt into "site host" pairs, optionally filtered by the sites given as arguments.
 declare -a targets=()
-while read -r site host _; do
+while read -r site host _ || [[ -n ${site:-} ]]; do
   [[ -z $site || $site == \#* ]] && continue
-  if (($# == 0)) || printf '%s\n' "$@" | grep -qxF "$site"; then
+  if (($# == 0)) || printf '%s\n' "$@" | grep -qxF -- "$site"; then
     targets+=("$site $host")
   fi
 done <"$ROOT/gateways.txt"
 for want in "$@"; do
-  if ! printf '%s\n' "${targets[@]}" | cut -d' ' -f1 | grep -qxF "$want"; then
+  if ! printf '%s\n' ${targets[@]+"${targets[@]}"} | cut -d' ' -f1 | grep -qxF -- "$want"; then
     # Rendering needs no host, so any site can be rendered (used by `make` to run a site locally).
     $render_only || die "site '$want' is not listed in gateways.txt"
     targets+=("$want -")
@@ -51,6 +54,7 @@ done
 # Build .rendered/<site>/ with exactly the files the gateway runs from.
 render_bundle() {
   local site=$1 bundle=$ROOT/.rendered/$1
+  [[ -n $site && $site != /* && /$site/ != */../* ]] || die "invalid site path '$site'"
   [[ -f $ROOT/sites/$site/site.env ]] || die "missing sites/$site/site.env"
   [[ -f $ROOT/sites/$site/devices.yaml ]] || die "missing sites/$site/devices.yaml"
 
@@ -58,13 +62,22 @@ render_bundle() {
   mkdir -p "$bundle/profiles"
   command cp -f "$ROOT/compose.yaml" "$ROOT/app-mqtt-export.yaml" "$ROOT/app-timescale-export.yaml" "$ROOT/rules.json" "$bundle/"
   command cp -f "$ROOT/sites/$site/devices.yaml" "$bundle/devices.yaml"
-  cat "$ROOT/fleet.env" "$ROOT/sites/$site/site.env" >"$bundle/.env"
+  { cat "$ROOT/fleet.env"; printf '\n'; cat "$ROOT/sites/$site/site.env"; } >"$bundle/.env"
   # profiles/ = fleet catalog + this site's own profiles (lint guarantees no file or name collisions).
   local p
-  for p in "$ROOT"/profiles/*.y*ml "$ROOT/sites/$site"/profiles/*.y*ml; do
-    [[ -f $p ]] && command cp -f "$p" "$bundle/profiles/"
+  local -a copied_profiles=()
+  shopt -s nullglob
+  for p in "$ROOT"/profiles/*.yaml "$ROOT"/profiles/*.yml "$ROOT/sites/$site"/profiles/*.yaml "$ROOT/sites/$site"/profiles/*.yml; do
+    if [[ -f $p ]]; then
+      command cp -f "$p" "$bundle/profiles/"
+      copied_profiles+=("$bundle/profiles/$(basename "$p")")
+    fi
   done
-  chmod 644 "$bundle"/{compose.yaml,app-mqtt-export.yaml,app-timescale-export.yaml,rules.json,devices.yaml} "$bundle"/profiles/*
+  shopt -u nullglob
+  chmod 644 "$bundle"/{compose.yaml,app-mqtt-export.yaml,app-timescale-export.yaml,rules.json,devices.yaml}
+  if ((${#copied_profiles[@]} > 0)); then
+    chmod 644 "${copied_profiles[@]}"
+  fi
   chmod 755 "$bundle/profiles"
   chmod 600 "$bundle/.env"
 
@@ -76,8 +89,19 @@ render_bundle() {
 # Runs on the gateway as root. $1 = deploy dir. Aborts unless IT<->OT forwarding is blocked.
 REMOTE_PREFLIGHT=$(cat <<'EOF'
 set -euo pipefail
-if ! { iptables -S DOCKER-USER 2>/dev/null | grep -q DROP || iptables -S FORWARD | grep -q DROP; }; then
-  echo "firewall check failed: no DROP rule in DOCKER-USER or FORWARD (IT<->OT forwarding not blocked)" >&2
+fw_ok=false
+if command -v iptables >/dev/null 2>&1; then
+  if iptables -S DOCKER-USER 2>/dev/null | grep -E '^-P DOCKER-USER DROP$| -j DROP($| )' >/dev/null \
+     || iptables -S FORWARD 2>/dev/null | grep -E '^-P FORWARD DROP$| -j DROP($| )' >/dev/null; then
+    fw_ok=true
+  fi
+elif command -v nft >/dev/null 2>&1; then
+  if nft list ruleset 2>/dev/null | grep -E 'hook forward .*policy drop|chain (DOCKER-USER|forward).*drop' >/dev/null; then
+    fw_ok=true
+  fi
+fi
+if ! $fw_ok; then
+  echo "firewall check failed: no DROP policy/rule in DOCKER-USER or FORWARD (IT<->OT forwarding not blocked)" >&2
   exit 1
 fi
 install -d -m 0750 "$1"
@@ -89,42 +113,46 @@ REMOTE_UP=$(cat <<'EOF'
 set -euo pipefail
 cd "$1"
 docker compose up -d --pull missing --remove-orphans
-# edgex-config-sync reconciles devices.yaml into core-metadata; it is idempotent, so always re-run it.
-docker compose up -d --no-deps --force-recreate edgex-config-sync
-# eKuiper reads rules.json only at start, so recreate it (when enabled) to apply the current file.
-if docker compose config --services | grep -qx rules-engine; then
-  docker compose up -d --no-deps --force-recreate rules-engine
+# Exporters overwrite core-keeper on start (-o), and eKuiper reads rules.json on start;
+# recreate them so edits to bind-mounted config files take effect.
+docker compose up -d --no-deps --force-recreate app-mqtt-export
+for opt in app-timescale-export rules-engine; do
+  if docker compose config --services | grep -x "$opt" >/dev/null; then
+    docker compose up -d --no-deps --force-recreate "$opt"
+  fi
+done
+
+# edgex-config-sync reconciles devices.yaml into core-metadata; run it synchronously (profile "sync").
+echo "running edgex-config-sync..."
+docker compose --profile sync run --rm --no-deps edgex-config-sync
+echo "edgex-config-sync: OK"
+
+# Verify one-shot common-config-bootstrapper completed cleanly.
+boot_state=$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-core-common-config-bootstrapper)
+if [[ $boot_state != exited:0 ]]; then
+  docker logs --tail 30 edgex-core-common-config-bootstrapper >&2 || true
+  echo "edgex-core-common-config-bootstrapper did not exit cleanly ($boot_state)" >&2
+  exit 1
 fi
 
-# Wait 40 x 4 s = 160 s: longer than WAIT_TIMEOUT_SECONDS (120 s in compose.yaml), so config-sync
-# always gives up first and reports its own error. Keep this above that value if it changes.
-echo "waiting for edgex-config-sync to finish..."
-for _ in $(seq 40); do
-  state=$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-config-sync)
-  case $state in
-    exited:0) echo "edgex-config-sync: OK"; break ;;
-    exited:*) docker logs --tail 50 edgex-config-sync >&2; echo "edgex-config-sync failed ($state)" >&2; exit 1 ;;
-  esac
-  sleep 4
-done
-[[ $state == exited:0 ]] || { docker logs --tail 50 edgex-config-sync >&2; echo "edgex-config-sync timed out ($state)" >&2; exit 1; }
-
-# Every long-running service must be running and must not restart during a 15 s window.
-# One-shot services exit by design and are skipped.
+# Every long-running service must be running (and healthy if it defines a healthcheck) and must not
+# restart during a 15 s window. One-shot services exit by design and are skipped.
 snapshot() {
-  docker compose ps -a -q | xargs docker inspect -f '{{.Name}} {{.State.Status}} {{.RestartCount}}' \
+  docker compose ps -a -q | xargs -r docker inspect -f '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.RestartCount}}' \
     | sed 's#^/##' | grep -vE '^(edgex-config-sync|edgex-core-common-config-bootstrapper) ' | sort
 }
 echo "checking that every service stays up..."
 before=$(snapshot)
+[[ -n $before ]] || { echo "no running EdgeX containers found" >&2; exit 1; }
 sleep 15
 after=$(snapshot)
-# Joined line: name status_before restarts_before status_after restarts_after
-bad=$(join <(echo "$before") <(echo "$after") | awk '$4 != "running" || $5 != $3 {print $1}')
+# Joined line: name status_before health_before restarts_before status_after health_after restarts_after
+bad=$(join -a1 -a2 -e MISSING -o 0,1.2,1.3,1.4,2.2,2.3,2.4 <(echo "$before") <(echo "$after") \
+  | awk '$5 != "running" || ($6 != "none" && $6 != "healthy") || $7 != $4 {print $1}')
 if [[ -n $bad ]]; then
   for c in $bad; do
-    echo "--- $c is not running steadily (now: $(grep "^$c " <<<"$after" | cut -d' ' -f2-), restarts before: $(grep "^$c " <<<"$before" | cut -d' ' -f3))" >&2
-    docker logs --tail 30 "$c" >&2
+    echo "--- $c is not running steadily (now: $(grep "^$c " <<<"$after" | cut -d' ' -f2-), before: $(grep "^$c " <<<"$before" | cut -d' ' -f2-))" >&2
+    docker logs --tail 30 "$c" >&2 || true
   done
   exit 1
 fi
@@ -136,20 +164,22 @@ deploy_gateway() {
   local site=$1 host=$2
   local target=${SSH_USER:+$SSH_USER@}$host
   local rsync_path=${REMOTE_SUDO:+$REMOTE_SUDO }rsync
+  local quoted_dir
+  printf -v quoted_dir '%q' "$DEPLOY_DIR"
 
   # Explicit `|| return 1`: set -e is suspended inside a function called from `... || die`.
   log "[$site] preflight on $target"
-  ssh "$target" "$REMOTE_SUDO bash -s -- '$DEPLOY_DIR'" <<<"$REMOTE_PREFLIGHT" || return 1
+  ssh "$target" "$REMOTE_SUDO bash -s -- $quoted_dir" <<<"$REMOTE_PREFLIGHT" || return 1
 
   log "[$site] copying bundle to $target:$DEPLOY_DIR"
-  (cd "$ROOT/.rendered/$site" && rsync -rtp --itemize-changes --rsync-path="$rsync_path" \
+  (cd "$ROOT/.rendered/$site" && rsync -rtps --itemize-changes --rsync-path="$rsync_path" \
     "${BUNDLE_FILES[@]}" "$target:$DEPLOY_DIR/") || return 1
   # --delete only inside profiles/, so a profile removed from the repo also leaves the gateway.
-  rsync -rtp --delete --itemize-changes --rsync-path="$rsync_path" \
+  rsync -rtps --delete --itemize-changes --rsync-path="$rsync_path" \
     "$ROOT/.rendered/$site/profiles/" "$target:$DEPLOY_DIR/profiles/" || return 1
 
   log "[$site] starting stack and running health gates"
-  ssh "$target" "$REMOTE_SUDO bash -s -- '$DEPLOY_DIR'" <<<"$REMOTE_UP" || return 1
+  ssh "$target" "$REMOTE_SUDO bash -s -- $quoted_dir" <<<"$REMOTE_UP" || return 1
 }
 
 log "linting fleet config"

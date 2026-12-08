@@ -1,7 +1,27 @@
+# EdgeX v4 edge stack: shared production topology between edgex-platform/stack/ and edgex-fleet-config/.
+# Per-gateway values come from .env (fleet.env + sites/<plant>/<area>/<ipc>/site.env; see stack/gateway.env.example).
+# Local development in edgex-platform layers dev/compose.override.yaml on top of this file.
+#
+# Guardrails (enforced by edgex-fleet-config/scripts/lint_fleet.py):
+#   - host ports only on 127.0.0.1; postgres and mqtt-broker never publish ports
+#   - no build:, privileged, network_mode: host, cap_add, docker.sock, :latest, ../
 name: edgex-gateway
+
+x-edgex-common: &edgex-common
+  networks:
+    - edgex-network
+  restart: always
+  security_opt:
+    - no-new-privileges:true
+
+x-device-env: &device-env
+  EDGEX_SECURITY_SECRET_STORE: "false"
+  DEVICE_PROFILESDIR: ""
+  DEVICE_DEVICESDIR: ""
 
 services:
   postgres:
+    <<: *edgex-common
     image: postgres:16.3-alpine
     container_name: edgex-postgres
     hostname: edgex-postgres
@@ -13,26 +33,18 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    networks:
-      - edgex-network
     volumes:
       - db-data:/var/lib/postgresql/data
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   mqtt-broker:
+    <<: *edgex-common
     image: eclipse-mosquitto:2.0.22
     container_name: edgex-mqtt-broker
     hostname: edgex-mqtt-broker
     command: ["/usr/sbin/mosquitto", "-c", "/mosquitto-no-auth.conf"]
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-keeper:
+    <<: *edgex-common
     image: edgexfoundry/core-keeper:4.0.2
     container_name: edgex-core-keeper
     hostname: edgex-core-keeper
@@ -49,17 +61,14 @@ services:
       MESSAGEBUS_SECRETNAME: ""
       MESSAGEBUS_TYPE: mqtt
       SERVICE_HOST: edgex-core-keeper
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-common-config-bootstrapper:
+    <<: *edgex-common
     image: edgexfoundry/core-common-config-bootstrapper:4.0.2
     container_name: edgex-core-common-config-bootstrapper
     hostname: edgex-core-common-config-bootstrapper
     command: ["/core-common-config-bootstrapper", "--registry", "-cp=keeper.http://edgex-core-keeper:59890"]
+    restart: "no"
     depends_on:
       - core-keeper
     environment:
@@ -69,12 +78,9 @@ services:
       APP_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
       DEVICE_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
       EDGEX_SECURITY_SECRET_STORE: "false"
-    networks:
-      - edgex-network
-    security_opt:
-      - no-new-privileges:true
 
   core-metadata:
+    <<: *edgex-common
     image: edgexfoundry/core-metadata:4.0.2
     container_name: edgex-core-metadata
     hostname: edgex-core-metadata
@@ -82,6 +88,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      core-common-config-bootstrapper:
+        condition: service_completed_successfully
       core-keeper:
         condition: service_started
     environment:
@@ -89,13 +97,9 @@ services:
       SERVICE_HOST: edgex-core-metadata
     ports:
       - "127.0.0.1:59881:59881"
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-data:
+    <<: *edgex-common
     image: edgexfoundry/core-data:4.0.2
     container_name: edgex-core-data
     hostname: edgex-core-data
@@ -104,19 +108,15 @@ services:
       postgres:
         condition: service_healthy
       core-common-config-bootstrapper:
-        condition: service_started
+        condition: service_completed_successfully
       core-keeper:
         condition: service_started
     environment:
       EDGEX_SECURITY_SECRET_STORE: "false"
       SERVICE_HOST: edgex-core-data
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   core-command:
+    <<: *edgex-common
     image: edgexfoundry/core-command:4.0.2
     container_name: edgex-core-command
     hostname: edgex-core-command
@@ -125,7 +125,7 @@ services:
       postgres:
         condition: service_healthy
       core-common-config-bootstrapper:
-        condition: service_started
+        condition: service_completed_successfully
       core-keeper:
         condition: service_started
       core-metadata:
@@ -136,78 +136,69 @@ services:
       SERVICE_HOST: edgex-core-command
     ports:
       - "127.0.0.1:59882:59882"
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
+
+  # ---- device services ----
 
   device-modbus:
+    <<: *edgex-common
     image: edgexfoundry/device-modbus:4.0.2
     container_name: edgex-device-modbus
     hostname: edgex-device-modbus
-    # -o: overwrite this service's configuration in core-keeper from the image at every start (docs/DEPLOY.md).
+    # -o: overwrite this service's configuration in core-keeper from the image at every start.
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890", "-o"]
     depends_on:
-      - core-common-config-bootstrapper
-      - core-metadata
-      - core-data
+      core-common-config-bootstrapper:
+        condition: service_completed_successfully
+      core-metadata:
+        condition: service_started
+      core-data:
+        condition: service_started
     environment:
-      EDGEX_SECURITY_SECRET_STORE: "false"
+      <<: *device-env
       SERVICE_HOST: edgex-device-modbus
-      DEVICE_PROFILESDIR: ""
-      DEVICE_DEVICESDIR: ""
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   device-ethernetip:
-    image: ${REGISTRY:?REGISTRY not set}/device-ethernetip:1.0.0
+    <<: *edgex-common
+    image: ${REGISTRY:?REGISTRY not set}/device-ethernetip:${STACK_VERSION:?STACK_VERSION not set}
     container_name: edgex-device-ethernetip
     hostname: edgex-device-ethernetip
-    # -o: overwrite this service's configuration in core-keeper from the image at every start (docs/DEPLOY.md).
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890", "-o"]
     depends_on:
-      - core-common-config-bootstrapper
-      - core-metadata
-      - core-data
+      core-common-config-bootstrapper:
+        condition: service_completed_successfully
+      core-metadata:
+        condition: service_started
+      core-data:
+        condition: service_started
     environment:
-      EDGEX_SECURITY_SECRET_STORE: "false"
+      <<: *device-env
       SERVICE_HOST: edgex-device-ethernetip
-      DEVICE_PROFILESDIR: ""
-      DEVICE_DEVICESDIR: ""
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   device-ascii-stream:
-    image: ${REGISTRY:?REGISTRY not set}/device-ascii-stream:1.0.0
+    <<: *edgex-common
+    image: ${REGISTRY:?REGISTRY not set}/device-ascii-stream:${STACK_VERSION:?STACK_VERSION not set}
     container_name: edgex-device-ascii-stream
     hostname: edgex-device-ascii-stream
-    # -o: overwrite this service's configuration in core-keeper from the image at every start (docs/DEPLOY.md).
     command: ["--registry", "-cp=keeper.http://edgex-core-keeper:59890", "-o"]
     depends_on:
-      - core-common-config-bootstrapper
-      - core-metadata
-      - core-data
+      core-common-config-bootstrapper:
+        condition: service_completed_successfully
+      core-metadata:
+        condition: service_started
+      core-data:
+        condition: service_started
     environment:
-      EDGEX_SECURITY_SECRET_STORE: "false"
+      <<: *device-env
       SERVICE_HOST: edgex-device-ascii-stream
-      DEVICE_PROFILESDIR: ""
-      DEVICE_DEVICESDIR: ""
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
+
+  # ---- one-shot reconciler: run synchronously via `--profile sync run --rm --no-deps edgex-config-sync` ----
 
   edgex-config-sync:
-    image: ${REGISTRY:?REGISTRY not set}/edgex-config-sync:1.0.0
+    <<: *edgex-common
+    profiles: ["sync"]
+    image: ${REGISTRY:?REGISTRY not set}/edgex-config-sync:${STACK_VERSION:?STACK_VERSION not set}
     container_name: edgex-config-sync
+    restart: "no"
     depends_on:
       - core-metadata
       - device-modbus
@@ -215,28 +206,27 @@ services:
       - device-ascii-stream
     environment:
       CORE_METADATA_URL: http://edgex-core-metadata:59881
-      # Profiles come from this repo (fleet catalog + this gateway's site profiles), not the ones baked
-      # into the image at /profiles, which are dev/test samples from edgex-platform.
-      PROFILES_DIR: /config/profiles
+      PROFILES_DIR: /profiles
       DEVICES_FILE: /config/devices.yaml
       WAIT_TIMEOUT_SECONDS: "120"
+      ALLOWED_SERVICES: device-modbus,device-ethernetip,device-ascii-stream
     volumes:
       - ./devices.yaml:/config/devices.yaml:ro
-      - ./profiles:/config/profiles:ro
-    networks:
-      - edgex-network
-    restart: "no"
-    security_opt:
-      - no-new-privileges:true
+      - ./profiles:/profiles:ro
+
+  # ---- exporters and optional services ----
 
   app-mqtt-export:
+    <<: *edgex-common
     image: edgexfoundry/app-service-configurable:4.0.2
     container_name: edgex-app-mqtt-export
     hostname: edgex-app-mqtt-export
     command: ["-cp=keeper.http://edgex-core-keeper:59890", "--registry", "-o"]
     depends_on:
-      - core-common-config-bootstrapper
-      - core-data
+      core-common-config-bootstrapper:
+        condition: service_completed_successfully
+      core-data:
+        condition: service_started
     environment:
       EDGEX_PROFILE: mqtt-export
       EDGEX_SECURITY_SECRET_STORE: "false"
@@ -246,24 +236,22 @@ services:
       WRITABLE_PIPELINE_FUNCTIONS_MQTTEXPORT_PARAMETERS_CLIENTID: "edgex-${SITE_PLANT:?}-${SITE_AREA:?}-${SITE_IPC:?}"
     volumes:
       - ./app-mqtt-export.yaml:/res/mqtt-export/configuration.yaml:ro
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   # Optional services: they run only when COMPOSE_PROFILES (fleet.env) lists their profile.
 
   app-timescale-export:
+    <<: *edgex-common
     profiles: ["timescale"]
-    image: ${REGISTRY:?REGISTRY not set}/app-timescale-export:1.1.0
+    image: ${REGISTRY:?REGISTRY not set}/app-timescale-export:${STACK_VERSION:?STACK_VERSION not set}
     container_name: edgex-app-timescale-export
     hostname: edgex-app-timescale-export
     # -o: overwrite this service's configuration in core-keeper from the mounted file at every start.
     command: ["-cp=keeper.http://edgex-core-keeper:59890", "--registry", "-o"]
     depends_on:
-      - core-common-config-bootstrapper
-      - core-data
+      core-common-config-bootstrapper:
+        condition: service_completed_successfully
+      core-data:
+        condition: service_started
     environment:
       EDGEX_SECURITY_SECRET_STORE: "false"
       SERVICE_HOST: edgex-app-timescale-export
@@ -271,19 +259,15 @@ services:
       SITE_PLANT: "${SITE_PLANT:?SITE_PLANT not set}"
       SITE_AREA: "${SITE_AREA:?SITE_AREA not set}"
       SITE_IPC: "${SITE_IPC:?SITE_IPC not set}"
-    # Database credentials live only on the gateway, never in the repo (README "Credentials").
+    # Database credentials live only on the gateway, never in the repo (README "Configure where readings go").
     env_file:
       - path: ./secrets.env
         required: false
     volumes:
       - ./app-timescale-export.yaml:/res/configuration.yaml:ro
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
   rules-engine:
+    <<: *edgex-common
     profiles: ["rules"]
     image: lfedge/ekuiper:2.3.1-alpine
     container_name: edgex-kuiper
@@ -309,11 +293,6 @@ services:
       - ./rules.json:/kuiper/data/init.json:ro
     ports:
       - "127.0.0.1:59720:59720"
-    networks:
-      - edgex-network
-    restart: always
-    security_opt:
-      - no-new-privileges:true
 
 networks:
   edgex-network:

@@ -1,7 +1,7 @@
 # Static app-timescale-export configuration, identical on every gateway (mounted over the image's
 # /res/configuration.yaml). The service runs only when COMPOSE_PROFILES includes "timescale" (fleet.env).
 # Site identity (plant, area, ipc columns) comes from the gateway's site.env through compose.yaml.
-# Credentials are not kept here: see README "Credentials".
+# Credentials are not kept here: see README "Configure where readings go".
 Writable:
   LogLevel: "INFO"
   # EdgeX store-and-forward (docs/DADOS.md): a failed write is kept in the gateway's EdgeX database

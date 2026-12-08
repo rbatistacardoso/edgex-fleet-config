@@ -13,18 +13,17 @@ SITE     ?= dat/proton/control-cabinet
 PLATFORM ?= ../edgex-platform
 PROFILES ?=
 
-BUNDLE   := .rendered/$(SITE)
-COMPOSE  := $(if $(PROFILES),COMPOSE_PROFILES=$(PROFILES) )docker compose --project-directory $(BUNDLE)
-REGISTRY := $(shell sed -n 's/^REGISTRY=//p' fleet.env)
-# Image tag pinned in compose.yaml for a custom image, e.g. $(call tag,device-ethernetip) -> 1.0.0
-tag       = $(shell grep -o '/$(1):[^" ]*' compose.yaml | head -1 | cut -d: -f2)
+BUNDLE        := .rendered/$(SITE)
+COMPOSE       := $(if $(PROFILES),COMPOSE_PROFILES=$(PROFILES) )docker compose --project-directory $(BUNDLE)
+REGISTRY      := $(shell sed -n 's/^REGISTRY=//p' fleet.env)
+STACK_VERSION := $(shell sed -n 's/^STACK_VERSION=//p' fleet.env)
 
 .PHONY: help run lint images render up sync ps check logs down clean
 
 help:
 	@echo "make run     lint, build the custom images and start site $(SITE)"
 	@echo "make lint    check the repository (scripts/lint_fleet.py)"
-	@echo "make images  build the custom images from $(PLATFORM) under the tags pinned in compose.yaml"
+	@echo "make images  build the custom images from $(PLATFORM) under STACK_VERSION from fleet.env"
 	@echo "make render  build the gateway bundle in $(BUNDLE)/"
 	@echo "make up      render and start the stack, then register profiles and devices"
 	@echo "make sync    re-register devices.yaml and profiles/ (after editing them: make render sync)"
@@ -40,13 +39,13 @@ lint:
 	python3 scripts/lint_fleet.py
 
 # On a gateway these images come from $(REGISTRY). Here they are built from the edgex-platform
-# checkout as it is now, under the names compose.yaml expects, so nothing is pulled for them.
+# checkout as it is now, under the STACK_VERSION tag in fleet.env, so nothing is pulled for them.
 images:
 	@test -d $(PLATFORM) || { echo "ERROR: $(PLATFORM) not found; set PLATFORM=path/to/edgex-platform" >&2; exit 1; }
-	docker build -t $(REGISTRY)/device-ethernetip:$(call tag,device-ethernetip) $(PLATFORM)/device-services/device-ethernetip
-	docker build -t $(REGISTRY)/device-ascii-stream:$(call tag,device-ascii-stream) $(PLATFORM)/device-services/device-ascii-stream
-	docker build -t $(REGISTRY)/edgex-config-sync:$(call tag,edgex-config-sync) $(PLATFORM)/config-sync
-	docker build -t $(REGISTRY)/app-timescale-export:$(call tag,app-timescale-export) $(PLATFORM)/app-services/app-timescale-export
+	docker build --build-arg VERSION=$(STACK_VERSION) -t $(REGISTRY)/device-ethernetip:$(STACK_VERSION) $(PLATFORM)/device-services/device-ethernetip
+	docker build --build-arg VERSION=$(STACK_VERSION) -t $(REGISTRY)/device-ascii-stream:$(STACK_VERSION) $(PLATFORM)/device-services/device-ascii-stream
+	docker build --build-arg VERSION=$(STACK_VERSION) -t $(REGISTRY)/edgex-config-sync:$(STACK_VERSION) $(PLATFORM)/config-sync
+	docker build --build-arg VERSION=$(STACK_VERSION) -t $(REGISTRY)/app-timescale-export:$(STACK_VERSION) $(PLATFORM)/app-services/app-timescale-export
 
 # Same bundle scripts/deploy.sh copies to /opt/edgex. A local secrets.env (gitignored) is added if present.
 render:
@@ -55,18 +54,17 @@ render:
 
 up: render
 	$(COMPOSE) up -d --pull missing --remove-orphans
-	@# eKuiper reads rules.json only at start: recreate it so the current file applies.
-	@if $(COMPOSE) config --services | grep -qx rules-engine; then $(COMPOSE) up -d --no-deps --force-recreate rules-engine; fi
+	@# Exporters overwrite core-keeper on start (-o) and eKuiper reads rules.json on start: recreate so edits apply.
+	$(COMPOSE) up -d --no-deps --force-recreate app-mqtt-export
+	@for opt in app-timescale-export rules-engine; do \
+	    if $(COMPOSE) config --services | grep -x "$$opt" >/dev/null; then $(COMPOSE) up -d --no-deps --force-recreate "$$opt"; fi; \
+	done
 	@$(MAKE) --no-print-directory sync
 
-# edgex-config-sync is a one-shot job: recreate it and wait for it to finish (it waits up to 120 s itself).
+# edgex-config-sync is a one-shot job on profile "sync": run it synchronously (it waits up to 120 s itself).
 sync:
-	$(COMPOSE) up -d --no-deps --force-recreate edgex-config-sync
-	@for i in $$(seq 40); do \
-	    s=$$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-config-sync); \
-	    case $$s in exited:0) echo "edgex-config-sync: OK"; exit 0;; exited:*) docker logs --tail 30 edgex-config-sync; exit 1;; esac; \
-	    sleep 4; \
-	done; docker logs --tail 30 edgex-config-sync; echo "edgex-config-sync did not finish in time" >&2; exit 1
+	$(COMPOSE) --profile sync run --rm --no-deps edgex-config-sync
+	@echo "edgex-config-sync: OK"
 
 ps:
 	$(COMPOSE) ps -a
