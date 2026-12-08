@@ -44,6 +44,7 @@ flowchart LR
     P2 --> GP
 ```
 
+- `activate.sh` inicia os serviços e cadastra os equipamentos. O teste local e o deploy executam a mesma cópia do script no pacote.
 - `compose.yaml` diz quais programas rodam e em que versão. É igual em todos os gateways.
 - `app-mqtt-export.yaml` diz para onde os dados são enviados. Também é igual em todos.
 - `app-timescale-export.yaml` e `rules.json` configuram os dois programas opcionais (gravação no banco TimescaleDB e regras). Vão para todos os gateways, mas só são usados se o programa estiver ligado em `fleet.env`. Veja [DADOS.md](DADOS.md).
@@ -88,7 +89,7 @@ Quando o config-sync termina bem, já sabemos várias coisas de uma vez, porque 
 - cada programa de comunicação usado no `devices.yaml` (Modbus, EtherNet/IP, ASCII) está ligado e se apresentou ao cadastro;
 - a lista de equipamentos ficou igual à do `devices.yaml`.
 
-O deploy espera até 160 segundos. O config-sync desiste sozinho aos 120 segundos e explica o motivo no log. A espera do deploy é maior de propósito, para que quem relata o problema seja sempre o config-sync, com a mensagem mais clara.
+O script espera o processo de cadastro terminar. O config-sync usa um prazo de 120 segundos por padrão para aguardar suas dependências. Se ele falhar, o deploy para e mostra a mensagem do próprio config-sync.
 
 **Por que saiu a verificação de "ping" no core-metadata.** Antes, depois do config-sync, o deploy ainda perguntava ao core-metadata "você está vivo?". Mas o config-sync acabou de conversar com ele: perguntar de novo logo em seguida não prova nada que já não soubéssemos. Era uma verificação que nunca poderia pegar um problema novo, então foi trocada por uma que pega.
 
@@ -155,10 +156,12 @@ Para atualizar:
 ```mermaid
 flowchart LR
     A["edgex-platform: ajusta version em stack/manifest.yaml e roda make release"] --> B[Imagens novas publicadas no registry]
-    B --> C["edgex-fleet-config: atualiza STACK_VERSION no fleet.env"]
+    B --> C["edgex-fleet-config: roda make import-stack VERSION=X.Y.Z"]
     C --> D[Deploy em um gateway primeiro]
     D --> E[Deploy no resto da frota]
 ```
+
+Na frota, `make import-stack VERSION=X.Y.Z` lê o pacote produzido por `make release`, confere a versão do manifesto e importa o Compose. Revise o diff e registre juntos `compose.yaml`, `fleet.env` e `stack.lock.json`. O lint usa o registro para conferir a versão e o conteúdo do Compose antes de preparar cada gateway.
 
 ## Profiles: catálogo e produção
 

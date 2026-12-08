@@ -98,7 +98,7 @@ flowchart LR
 
 - O **edgex-platform** é onde se escreve e testa o software. Ele publica imagens com número de versão.
 - Este repositório **não tem código de programa**: ele escolhe quais versões usar e descreve a configuração de cada gateway.
-- Para atualizar um programa: publica-se uma versão nova no `edgex-platform` (`make release`) e atualiza-se `STACK_VERSION` no `fleet.env` daqui. O passo a passo está em [DEPLOY.md](DEPLOY.md#versões-das-imagens).
+- Para atualizar um programa: publica-se uma versão nova no `edgex-platform` (`make release`) e importa-se o pacote aqui com `make import-stack VERSION=X.Y.Z`. O passo a passo está em [DEPLOY.md](DEPLOY.md#versões-das-imagens).
 
 ## Um princípio: o repositório é a verdade
 
