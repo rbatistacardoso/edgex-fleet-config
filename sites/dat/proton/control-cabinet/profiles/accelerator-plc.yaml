@@ -116,7 +116,7 @@ deviceResources:
       readWrite: "R"
 
   - name: "HolderArcIntlk-Mon"
-    description: "Holder board indicates vacuum intlk"
+    description: "Holder board indicates arc intlk"
     isHidden: false
     attributes:
       tagName: "HOLDER_ARC_TRUE"

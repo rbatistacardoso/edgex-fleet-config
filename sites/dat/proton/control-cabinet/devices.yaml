@@ -2,10 +2,8 @@ deviceList:
   - name: "Accelerator-PLC-01"
     serviceName: "device-ethernetip"
     profileName: "Accelerator-PLC-Profile"
-    description: "Proton accelerator PLC (tags converted from the EPICS ether_ip IOC)"
-    labels:
-      - "ethernetip"
-      - "dat"
+    description: "Proton accelerator PLC"
+    labels: [ "ethernetip", "rockwell", "projects" ]
     protocols:
       ethernetip:
         Host: "PLC_IP_ADDRESS"   # TODO.md: set the PLC IP address
@@ -22,6 +20,34 @@ deviceList:
       - { sourceName: "rf-analog", interval: "1s", onChange: true }
       - { sourceName: "safety-status", interval: "1s", onChange: false }
 
+  - name: "MKS-937A-01"
+    serviceName: "device-ascii-stream"
+    profileName: "MKS-937A-Profile"
+    description: "Proton vacuum controller, 937A Simple Protocol"
+    labels: ["ascii-tcp", "vacuum", "projects"]
+    protocols:
+      ascii-tcp:
+        Host: "MKS_937A_TCP_HOST"   # TODO.md: set the converter host
+        Port: "4001"                # TODO.md: set the converter TCP port
+        Terminator: "CR"
+        TimeoutMs: "1000"
+    autoEvents:
+      - { sourceName: "AllPressures", interval: "1s", onChange: false }
+
+  - name: "MKS-937B-01"
+    serviceName: "device-ascii-stream"
+    profileName: "MKS-937B-Profile"
+    description: "Proton vacuum controller, native 937B command mode"
+    labels: ["ascii-tcp", "vacuum", "projects"]
+    protocols:
+      ascii-tcp:
+        Host: "MKS_937B_TCP_HOST"   # TODO.md: set the converter host
+        Port: "4002"                # TODO.md: set the converter TCP port
+        Terminator: "SEMICOLON_FF"
+        TimeoutMs: "1000"
+    autoEvents:
+      - { sourceName: "AllPressures", interval: "1s", onChange: false }
+
   # NEC ion source, Modbus TCP via upstream device-modbus (profile from the EPICS IOC st.cmd).
   # IOC: unit 1, timeout 1000 ms, polled every 100 ms. Address and port were IOC macros
   # ($(IP_ADDR), $(TCP_PORT)) not present in the files received: see TODO.md "NEC ion source".
@@ -29,7 +55,7 @@ deviceList:
     serviceName: "device-modbus"
     profileName: "NEC-IonSource-Profile"
     description: "NEC ion source of the proton accelerator (Modbus TCP)"
-    labels: ["modbus-tcp", "ion-source", "dat"]
+    labels: ["modbus-tcp", "ion-source", "projects"]
     protocols:
       modbus-tcp:
         Address: "ION_SOURCE_IP_ADDRESS"
