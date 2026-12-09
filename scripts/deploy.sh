@@ -20,7 +20,7 @@ DEPLOY_DIR=${DEPLOY_DIR:-/opt/edgex}
 REMOTE_SUDO=${REMOTE_SUDO-sudo}
 SSH_USER=${SSH_USER:-}
 # secrets.env is never part of the bundle: it is created by hand on the gateway (README "Configure where readings go").
-BUNDLE_FILES=(activate.sh compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env)
+BUNDLE_FILES=(compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env)
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -60,20 +60,24 @@ render_bundle() {
 
   rm -rf "$bundle"
   mkdir -p "$bundle/profiles"
-  install -m 755 "$ROOT/scripts/activate.sh" "$bundle/activate.sh"
-  python3 "$ROOT/scripts/stack_release.py" render "$ROOT/sites/$site/site.env" "$bundle"
-  command cp -f "$ROOT/app-mqtt-export.yaml" "$ROOT/app-timescale-export.yaml" "$ROOT/rules.json" "$bundle/"
+  command cp -f "$ROOT/compose.yaml" "$ROOT/app-mqtt-export.yaml" "$ROOT/app-timescale-export.yaml" "$ROOT/rules.json" "$bundle/"
   command cp -f "$ROOT/sites/$site/devices.yaml" "$bundle/devices.yaml"
+  { cat "$ROOT/fleet.env"; printf '\n'; cat "$ROOT/sites/$site/site.env"; } >"$bundle/.env"
   # profiles/ = fleet catalog + this site's own profiles (lint guarantees no file or name collisions).
   local p
+  local -a copied_profiles=()
   shopt -s nullglob
   for p in "$ROOT"/profiles/*.yaml "$ROOT"/profiles/*.yml "$ROOT/sites/$site"/profiles/*.yaml "$ROOT/sites/$site"/profiles/*.yml; do
     if [[ -f $p ]]; then
-      install -m 644 "$p" "$bundle/profiles/"
+      command cp -f "$p" "$bundle/profiles/"
+      copied_profiles+=("$bundle/profiles/$(basename "$p")")
     fi
   done
   shopt -u nullglob
   chmod 644 "$bundle"/{compose.yaml,app-mqtt-export.yaml,app-timescale-export.yaml,rules.json,devices.yaml}
+  if ((${#copied_profiles[@]} > 0)); then
+    chmod 644 "${copied_profiles[@]}"
+  fi
   chmod 755 "$bundle/profiles"
   chmod 600 "$bundle/.env"
 
@@ -108,7 +112,20 @@ EOF
 REMOTE_UP=$(cat <<'EOF'
 set -euo pipefail
 cd "$1"
-./activate.sh
+docker compose up -d --pull missing --remove-orphans
+# Exporters overwrite core-keeper on start (-o), and eKuiper reads rules.json on start;
+# recreate them so edits to bind-mounted config files take effect.
+docker compose up -d --no-deps --force-recreate app-mqtt-export
+for opt in app-timescale-export rules-engine; do
+  if docker compose config --services | grep -x "$opt" >/dev/null; then
+    docker compose up -d --no-deps --force-recreate "$opt"
+  fi
+done
+
+# edgex-config-sync reconciles devices.yaml into core-metadata; run it synchronously (profile "sync").
+echo "running edgex-config-sync..."
+docker compose --profile sync run --rm --no-deps edgex-config-sync
+echo "edgex-config-sync: OK"
 
 # Verify one-shot common-config-bootstrapper completed cleanly.
 boot_state=$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' edgex-core-common-config-bootstrapper)

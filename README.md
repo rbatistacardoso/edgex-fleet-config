@@ -28,16 +28,13 @@ Open `.rendered/plant-a/area-packaging/ipc-01/`. This directory holds the files 
 
 | File in the generated directory | Where its contents come from |
 | --- | --- |
-| `compose.yaml` | The shared [Compose file](compose.yaml) (imported from the platform release archive) selects the service images and pins upstream EdgeX tags plus `${STACK_VERSION}` for custom images. |
-| `activate.sh` | The script used by both `make up` and the remote deployment to start services and register equipment. |
+| `compose.yaml` | The shared [Compose file](compose.yaml) (kept in sync with `edgex-platform/stack/compose.yaml`) selects the service images and pins upstream EdgeX tags plus `${STACK_VERSION}` for custom images. |
 | `devices.yaml` | The selected gateway’s device list. |
 | `profiles/` | The shared profiles plus the profiles specific to this gateway. These are the production definitions. The example profiles in `edgex-platform/dev/profiles/` can evolve independently. |
 | `.env` | The script joins [fleet.env](fleet.env), which sets `REGISTRY`, `STACK_VERSION`, and optional services, with the gateway’s `site.env`. Compose reads the result and reports an error if any required value is missing. |
 | `app-mqtt-export.yaml`, `app-timescale-export.yaml`, `rules.json` | The exporter settings and processing rules from the repository root. Each gateway receives the same files. |
 
-Omit the site argument to generate directories for every host in `gateways.txt`. To run just the checks used in CI, run `python3 scripts/lint_fleet.py`. It checks the gateway inventory, site files, profiles and scheduled readings, requires `edgex-config-sync validate` to pass for each site, and catches service ports exposed beyond `127.0.0.1` and paths that depend on another checkout.
-
-For equipment validation, set `CONFIG_SYNC_BIN` to the validator executable, install Go and point `PLATFORM` at the matching platform checkout, or have the pinned validator image available locally. With `--no-docker`, use one of the first two options.
+Omit the site argument to generate directories for every host in `gateways.txt`. To run just the checks used in CI, run `python3 scripts/lint_fleet.py`. It checks the gateway inventory, site files, profiles and scheduled readings, runs `edgex-config-sync validate` per site when available, and catches service ports exposed beyond `127.0.0.1` and paths that depend on another checkout.
 
 ## Run a site locally
 
@@ -75,11 +72,11 @@ Run `scripts/deploy.sh` without arguments to deploy every listed gateway. Set `S
 
 The drivers, MQTT exporter and TimescaleDB exporter start with `-o`, which tells them to overwrite their settings in the EdgeX configuration service (`core-keeper`) at startup. Make lasting changes in the configuration the services load at startup. Changes made through the runtime API last only until the next restart. [Deployment walkthrough in Portuguese](docs/DEPLOY.md)
 
-When upgrading custom images, update `version` in `edgex-platform/stack/manifest.yaml`, commit, and run `make release` in `edgex-platform`, then run `make import-stack VERSION=X.Y.Z` in this repository. It reads `dist/edge-stack-X.Y.Z.tar.gz` from the platform checkout. Use `STACK_ARCHIVE=/path/to/archive` for an archive stored elsewhere. Review and commit `compose.yaml`, `fleet.env` and `stack.lock.json` together. The lock records the version and Compose checksum so lint can check the import offline. A gateway downloads an image only when its tag is missing locally, so reusing a published tag can leave gateways running different code. Deploy the new version to one gateway first, then roll it out to the rest.
+When upgrading custom images, update `version` in `edgex-platform/stack/manifest.yaml`, commit, and run `make release` in `edgex-platform`, then update `STACK_VERSION` in [fleet.env](fleet.env) (and sync `compose.yaml` from `edgex-platform/stack/` if the topology changed). A gateway downloads an image only when its tag is missing locally, so reusing a published tag can leave gateways running different code. Deploy the new version to one gateway first, then roll it out to the rest.
 
 ## Configure where readings go
 
-**MQTT.** Set the external broker in [app-mqtt-export.yaml](app-mqtt-export.yaml). Compose supplies a topic prefix and MQTT client ID from each gateway’s identity. If the broker requires authentication, set `AuthMode` and `SecretName: "mqtt"` and pass `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_USERNAME` and `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_PASSWORD` to the exporter through a gateway-local environment file. Add that file to the MQTT service’s `env_file` in the platform Compose file and import the resulting release. Only the TimescaleDB exporter currently loads `secrets.env`.
+**MQTT.** Set the external broker in [app-mqtt-export.yaml](app-mqtt-export.yaml). Compose supplies a topic prefix and MQTT client ID from each gateway’s identity. If the broker requires authentication, set `AuthMode` and `SecretName: "mqtt"` and pass `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_USERNAME` and `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_PASSWORD` to the exporter through a gateway-local environment file. Add that file to the MQTT service’s `env_file` in Compose. Only the TimescaleDB exporter currently loads `secrets.env`.
 
 **TimescaleDB.** To save readings in a database, create the destination table first. The platform checkout has an example in `app-services/app-timescale-export/schema.sql`. Set `Host` and `Database` in the exporter configuration, then use `InsertSQL` and `Columns` to map reading fields to the table. The file also lists the available fields and filters. [TimescaleDB exporter configuration](app-timescale-export.yaml)
 

@@ -79,18 +79,7 @@ flowchart LR
 - O que está nos `autoEvents` é lido sozinho, no intervalo escolhido (por exemplo, a cada 1 segundo), e sai do gateway.
 - Todo o resto fica disponível sob demanda: alguém pede, o gateway pergunta ao equipamento e devolve a resposta, sem enviar para fora.
 
-Com `onChange: true`, o gateway continua lendo no intervalo programado. Para uma variável numérica, você pode definir quanto o valor precisa variar para o gateway publicar outro evento. Por exemplo, para ler a rotação a cada segundo e publicar quando ela variar mais de 5 RPM, a entrada em `autoEvents` seria:
-
-```yaml
-- sourceName: MotorSpeed
-  interval: 1s
-  onChange: true
-  onChangeThreshold: 5
-```
-
-Se a primeira leitura for 1.000 RPM, ela é publicada. Leituras de 1.003 e 1.005 ainda ficam dentro da faixa. Com 1.006 RPM, o gateway publica e passa a usar 1.006 como referência. A mesma regra vale quando a rotação cai. Se você omitir o limite, qualquer variação numérica é suficiente.
-
-O limite vale para as leituras numéricas daquele agendamento. Se a fonte for um comando que reúne várias variáveis, a mudança de uma delas pode publicar o grupo inteiro. Para definir faixas diferentes, agende os recursos separadamente. Para usar o campo em produção, a imagem de `edgex-config-sync` do gateway precisa aceitar `onChangeThreshold`.
+Com `onChange: true`, a leitura automática só é enviada quando o valor muda. Isso economiza tráfego para valores que ficam parados a maior parte do tempo.
 
 ### A regra mais importante: leitura automática nunca escreve
 

@@ -11,10 +11,10 @@ flowchart LR
     L["make lint: confere o repositório"] --> I["make images: constrói os nossos programas a partir do edgex-platform"]
     I --> R["make render: monta o pacote do gateway"]
     R --> U["make up: liga tudo"]
-    U --> S["activate.sh cadastra profiles e equipamentos"]
+    U --> S["make sync: cadastra profiles e equipamentos"]
 ```
 
-`make run` faz tudo isso em sequência. Na partida, `make up` executa o `activate.sh` do pacote, o mesmo script usado no gateway. Para repetir só o cadastro, use `make sync`.
+`make run` faz tudo isso em sequência.
 
 ## Antes de começar
 

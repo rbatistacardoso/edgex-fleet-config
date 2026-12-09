@@ -14,15 +14,13 @@ PLATFORM ?= ../edgex-platform
 PROFILES ?=
 
 BUNDLE        := .rendered/$(SITE)
-PROFILE_ENV   := $(if $(PROFILES),COMPOSE_PROFILES=$(PROFILES))
-COMPOSE       := $(PROFILE_ENV) docker compose --project-directory $(BUNDLE)
+COMPOSE       := $(if $(PROFILES),COMPOSE_PROFILES=$(PROFILES) )docker compose --project-directory $(BUNDLE)
 REGISTRY      := $(shell sed -n 's/^REGISTRY=//p' fleet.env)
 STACK_VERSION := $(shell sed -n 's/^STACK_VERSION=//p' fleet.env)
 
-.PHONY: help import-stack run lint images render up sync ps check logs down clean
+.PHONY: help run lint images render up sync ps check logs down clean
 
 help:
-	@echo "make import-stack VERSION=X.Y.Z  import Compose from the platform release (STACK_ARCHIVE overrides the archive path)"
 	@echo "make run     lint, build the custom images and start site $(SITE)"
 	@echo "make lint    check the repository (scripts/lint_fleet.py)"
 	@echo "make images  build the custom images from $(PLATFORM) under STACK_VERSION from fleet.env"
@@ -34,11 +32,6 @@ help:
 	@echo "make logs    follow the logs (one service: make logs SERVICE=device-modbus)"
 	@echo "make down    stop the stack, keeping the EdgeX database"
 	@echo "make clean   stop the stack and delete the database and $(BUNDLE)/"
-
-STACK_ARCHIVE ?= $(PLATFORM)/dist/edge-stack-$(VERSION).tar.gz
-
-import-stack:
-	python3 scripts/stack_release.py import "$(VERSION)" "$(STACK_ARCHIVE)"
 
 run: lint images up
 
@@ -60,14 +53,18 @@ render:
 	@if [ -f secrets.env ]; then install -m 600 secrets.env $(BUNDLE)/secrets.env; echo "added secrets.env"; fi
 
 up: render
-	$(PROFILE_ENV) "$(BUNDLE)/activate.sh"
+	$(COMPOSE) up -d --pull missing --remove-orphans
+	@# Exporters overwrite core-keeper on start (-o) and eKuiper reads rules.json on start: recreate so edits apply.
+	$(COMPOSE) up -d --no-deps --force-recreate app-mqtt-export
+	@for opt in app-timescale-export rules-engine; do \
+	    if $(COMPOSE) config --services | grep -x "$$opt" >/dev/null; then $(COMPOSE) up -d --no-deps --force-recreate "$$opt"; fi; \
+	done
+	@$(MAKE) --no-print-directory sync
 
-# Older rendered bundles predate the activation script. Install it before a standalone sync.
-$(BUNDLE)/activate.sh: scripts/activate.sh
-	install -m 755 "$<" "$@"
-
-sync: $(BUNDLE)/activate.sh
-	$(PROFILE_ENV) "$(BUNDLE)/activate.sh" sync
+# edgex-config-sync is a one-shot job on profile "sync": run it synchronously (it waits up to 120 s itself).
+sync:
+	$(COMPOSE) --profile sync run --rm --no-deps edgex-config-sync
+	@echo "edgex-config-sync: OK"
 
 ps:
 	$(COMPOSE) ps -a

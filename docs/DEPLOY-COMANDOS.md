@@ -51,7 +51,7 @@ ls -la .rendered/dat/proton/control-cabinet .rendered/dat/proton/control-cabinet
 ```
 
 O que conferir:
-- `activate.sh`, `compose.yaml`, `devices.yaml`, `app-mqtt-export.yaml`, `app-timescale-export.yaml`, `rules.json` e `.env`.
+- `compose.yaml`, `devices.yaml`, `app-mqtt-export.yaml`, `app-timescale-export.yaml`, `rules.json` e `.env`.
 - O `.env` com permissão `-rw-------`. Ele junta o `fleet.env` (registry e programas opcionais) com o `site.env` (planta, área e nome do gateway). É dessa identidade que sai o tópico MQTT, por exemplo `dat/proton/control-cabinet/...`.
 - Em `profiles/`, os profiles da frota mais os do site.
 
@@ -76,14 +76,14 @@ sudo install -d -m 0750 /opt/edgex
 ```
 
 ```bash
-cd .rendered/dat/proton/control-cabinet && sudo rsync -rtp --itemize-changes activate.sh compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env /opt/edgex/ && cd -
+cd .rendered/dat/proton/control-cabinet && sudo rsync -rtp --itemize-changes compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env /opt/edgex/ && cd -
 ```
 
 ```bash
 sudo rsync -rtp --delete --itemize-changes .rendered/dat/proton/control-cabinet/profiles/ /opt/edgex/profiles/
 ```
 
-- A primeira cópia leva os arquivos da raiz do pacote. Cada linha `>f+++++++++` é um arquivo novo; numa atualização, aparecem só os que mudaram.
+- A primeira cópia leva os seis arquivos soltos. Cada linha `>f+++++++++` é um arquivo novo; numa atualização, aparecem só os que mudaram.
 - A segunda cópia usa `--delete` só dentro de `profiles/`. Assim, um profile apagado do repositório também sai do gateway.
 - O `secrets.env` nunca é copiado nem apagado: ele é criado à mão no gateway (veja [Para onde vão os dados](DADOS.md)).
 
@@ -94,8 +94,6 @@ sudo ls -la /opt/edgex /opt/edgex/profiles
 Tudo deve pertencer ao `root`, com o `.env` em `-rw-------`.
 
 ## 5. Ligar os programas
-
-No gateway, `cd /opt/edgex && sudo ./activate.sh` executa a partida e o cadastro descritos nos passos 5 e 6. O `make up` usa o mesmo script no pacote local. O primeiro comando que o script executa é o seguinte.
 
 ```bash
 cd /opt/edgex && sudo docker compose up -d --pull missing --remove-orphans
@@ -109,7 +107,13 @@ O Compose liga tudo na ordem certa: banco e barramento interno, depois o `core-k
 
 ## 6. Cadastrar profiles e equipamentos
 
-O script recria `app-mqtt-export` e, quando ativos, `app-timescale-export` e `rules-engine`, porque eles leem os arquivos montados ao iniciar. Para o exportador MQTT, o comando é:
+O `edgex-config-sync` roda uma vez e termina. Ele cadastra os profiles e deixa a lista de equipamentos igual ao `devices.yaml`. O deploy sempre o roda de novo, porque ele pode ser repetido sem efeito colateral:
+
+```bash
+sudo docker compose up -d --no-deps --force-recreate edgex-config-sync
+```
+
+O deploy também recria `app-mqtt-export` (e, quando ativos, `app-timescale-export` e `rules-engine`), porque eles leem os arquivos montados ao iniciar:
 
 ```bash
 sudo docker compose up -d --no-deps --force-recreate app-mqtt-export
