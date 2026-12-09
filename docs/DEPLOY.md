@@ -160,6 +160,23 @@ flowchart LR
     D --> E[Deploy no resto da frota]
 ```
 
+### Quando um profile depende de um programa novo
+
+Às vezes um profile usa um recurso que só existe numa versão nova de um programa de comunicação. Exemplo real: o profile do MKS 937B escreve `@{address}PRZ?`, e só o `device-ascii-stream` com suporte a `Address` sabe trocar `{address}` pelo endereço do aparelho (`@002PRZ?`). Uma versão antiga do programa não conhece `{address}` e mandaria o texto `@{address}PRZ?` do jeito que está, direto no fio do equipamento.
+
+Por isso a ordem é sempre esta:
+
+```mermaid
+flowchart LR
+    A["1. edgex-platform: make release<br/>com o programa novo"] --> B["2. fleet.env: STACK_VERSION<br/>aponta para essa versão"]
+    B --> C["3. profiles/ e devices.yaml<br/>passam a usar o recurso novo"]
+    C --> D[4. Deploy]
+```
+
+- **Nunca** coloque o profile novo num deploy que ainda usa a versão antiga das imagens.
+- Os passos 2 e 3 podem ir no mesmo deploy: o gateway baixa as imagens novas antes de o `edgex-config-sync` cadastrar os profiles.
+- O lint confere que todo equipamento com profile que usa `{address}` informa o seu `Address`. Ele **não** sabe que versão de cada programa traz cada recurso: essa ordem é responsabilidade de quem faz a mudança. Anote no `TODO.md` qual versão o profile exige.
+
 ## Profiles: catálogo e produção
 
 Existem profiles nos dois repositórios, com papéis diferentes:

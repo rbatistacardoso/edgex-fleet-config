@@ -20,33 +20,26 @@ deviceList:
       - { sourceName: "rf-analog", interval: "1s", onChange: true }
       - { sourceName: "safety-status", interval: "1s", onChange: false }
 
-  - name: "MKS-937A-01"
-    serviceName: "device-ascii-stream"
-    profileName: "MKS-937A-Profile"
-    description: "Proton vacuum controller, 937A Simple Protocol"
-    labels: ["ascii-tcp", "vacuum", "projects"]
-    protocols:
-      ascii-tcp:
-        Host: "MKS_937A_TCP_HOST"   # TODO.md: set the converter host
-        Port: "4001"                # TODO.md: set the converter TCP port
-        Terminator: "CR"
-        TimeoutMs: "1000"
-    autoEvents:
-      - { sourceName: "AllPressures", interval: "1s", onChange: false }
-
+  # MKS 937B vacuum controller, IN PRODUCTION: read-only profile (profiles/mks-937b.yaml).
+  # Read live from a test gateway on 2026-12-08 at this endpoint and address.
+  # The EPICS IOC must be stopped before this gateway reads it: one client per converter.
+  # Needs a device-ascii-stream image with Address support (TODO.md, "Proton vacuum controllers").
   - name: "MKS-937B-01"
     serviceName: "device-ascii-stream"
     profileName: "MKS-937B-Profile"
-    description: "Proton vacuum controller, native 937B command mode"
-    labels: ["ascii-tcp", "vacuum", "projects"]
+    description: "Proton vacuum controller, native 937B command mode, read-only"
+    labels: ["ascii-tcp", "vacuum", "projects", "read-only"]
     protocols:
       ascii-tcp:
-        Host: "MKS_937B_TCP_HOST"   # TODO.md: set the converter host
-        Port: "4002"                # TODO.md: set the converter TCP port
+        Host: "10.0.4.169"
+        Port: "4001"
         Terminator: "SEMICOLON_FF"
-        TimeoutMs: "1000"
+        TimeoutMs: "2000"
+        Address: "002"          # RS-485 address; the profile writes {address}
     autoEvents:
-      - { sourceName: "AllPressures", interval: "1s", onChange: false }
+      - { sourceName: "Pressures", interval: "1s", onChange: false }
+      - { sourceName: "Settings", interval: "60s", onChange: false }
+      - { sourceName: "Identity", interval: "1h", onChange: false }
 
   # NEC ion source, Modbus TCP via upstream device-modbus (profile from the EPICS IOC st.cmd).
   # IOC: unit 1, timeout 1000 ms, polled every 100 ms. Address and port were IOC macros

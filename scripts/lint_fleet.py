@@ -309,6 +309,29 @@ def lint_auto_events(devices_file: pathlib.Path, available: dict[str, pathlib.Pa
                 fail(f"{rel}: device '{device}' autoEvent source '{source}' is not in profile '{profile_name}'")
 
 
+def lint_addresses(devices_file: pathlib.Path, available: dict[str, pathlib.Path]) -> None:
+    """A device whose profile writes {address} must say its own Address.
+
+    The profile marks where the instrument address goes and device-ascii-stream fills it from the
+    device's Address. Without it the driver refuses the read, so catch it here, before a deploy.
+    """
+    rel = devices_file.relative_to(ROOT)
+    text = _strip_comments(devices_file.read_text(encoding="utf-8"))
+    for device, item in _list_items(_section(text, "deviceList")):
+        profile = re.search(r"^\s*profileName:\s*(.+)$", item, flags=re.MULTILINE)
+        if not profile or _strip_value(profile.group(1)) not in available:
+            continue  # reported by lint_profiles / lint_auto_events
+        profile_path = available[_strip_value(profile.group(1))]
+        if "{address}" not in _strip_comments(profile_path.read_text(encoding="utf-8")):
+            continue
+        address = re.search(r"^\s*Address:\s*(.+)$", item, flags=re.MULTILINE)
+        if not address or not _strip_value(address.group(1)):
+            fail(
+                f"{rel}: device '{device}' uses profile {profile_path.relative_to(ROOT)}, which needs "
+                "the instrument address; set Address in its protocol properties"
+            )
+
+
 # EdgeX v4 decodes these properties as numbers; a quoted value makes core-metadata reject the whole profile.
 NUMERIC_PROPERTIES = ("minimum", "maximum", "scale", "offset", "base", "mask", "shift")
 QUOTED_NUMBER_RE = re.compile(rf"^\s*({'|'.join(NUMERIC_PROPERTIES)}):\s*[\"']", flags=re.MULTILINE)
@@ -369,6 +392,7 @@ def lint_profiles() -> None:
                         f"profile needs a non-empty attributes.tagName ({n_tags} of {n_resources} have one)"
                     )
         lint_auto_events(devices_file, available)
+        lint_addresses(devices_file, available)
 
 
 def lint_gateways() -> list[pathlib.Path]:

@@ -15,9 +15,10 @@ Profile converted once from the EPICS ether_ip IOC; it is now maintained by hand
 
 ## Proton vacuum controllers (`sites/dat/proton/control-cabinet`)
 
-- [ ] Replace each MKS `Host` and `Port` placeholder in `devices.yaml` with its actual TCP endpoint (literal values, not environment variables).
-- [ ] Confirm 937A Simple Protocol and 937B native command mode, address 253. Match the converter to the 937B serial settings (factory: RS232, 9600 baud, 8N1, no hardware handshaking); use transparent TCP without newline translation. If another 937B address is required, adapt both query and ACK prefixes in the production profile. Never use broadcast address 254.
-- [ ] Publish a new `device-ascii-stream` image with `SEMICOLON_FF` support and pin its published tag in `compose.yaml` before enabling this gateway. Version `1.0.0` does not support the native 937B framing.
+- [x] One controller, `MKS-937B-01`: `10.0.4.169:4001`, RS-485 address `002`, read live on 2026-12-08 (101 values, no NAK). The 937A entry and its profile were removed: the cabinet has no 937A.
+- [x] `profiles/mks-937b.yaml` is the read-only profile from `edgex-platform/dev/profiles/mks-937b.yaml` (writes `{address}`; the device sets `Address`). Lint checks the Address.
+- [ ] **Blocks deploy.** Release `edgex-platform` with `device-ascii-stream` from commit `95a3ec7` or later (`Address` and `SEMICOLON_FF`), then set `STACK_VERSION` in `fleet.env` to it. Version `1.0.0` would send `@{address}PRZ?` literally. See docs/DEPLOY.md, "Quando um profile depende de um programa novo".
+- [ ] Stop the MKS 937B EPICS IOC before this gateway starts reading (one client per converter).
 
 ## NEC ion source (`sites/dat/proton/control-cabinet`, device `NEC-IonSource-01`)
 

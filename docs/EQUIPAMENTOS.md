@@ -93,7 +93,7 @@ O lint confere isso em todo `devices.yaml`: se um `autoEvent` apontar para algo 
 |---|---|---|---|
 | `Accelerator-PLC-01` | `device-ethernetip` | Convertido do IOC EPICS ether_ip | Endereço do CLP, tipos das tags, comandos de pulso |
 | `NEC-IonSource-01` | `device-modbus` | Mapa de registradores do `st.cmd` do IOC Modbus | Nomes reais dos valores (arquivos `inputs.db`/`outputs.db`), endereço |
-| `MKS-937A-01`, `MKS-937B-01` | `device-ascii-stream` | Manuais e IOC StreamDevice | Endereços, publicação da imagem com suporte a `SEMICOLON_FF` para o 937B |
+| `MKS-937B-01` | `device-ascii-stream` | IOC StreamDevice e manual do 937B; testado num aparelho real (2026-12-08), só leitura | Publicar uma versão do `device-ascii-stream` com suporte a `Address` e `SEMICOLON_FF` e apontar o `STACK_VERSION` para ela ([ordem](DEPLOY.md#quando-um-profile-depende-de-um-programa-novo)) |
 
 A lista completa e atualizada de pendências está no [TODO.md](../TODO.md).
 
@@ -101,5 +101,6 @@ A lista completa e atualizada de pendências está no [TODO.md](../TODO.md).
 
 - **Equipamento novo de um tipo que já existe:** acrescente-o ao `devices.yaml` do site, rode o lint e faça o deploy.
 - **Tipo de instrumento novo, comprado:** crie o profile em `profiles/` (o catálogo do `edgex-platform` pode servir de ponto de partida) e depois o equipamento.
+- **Profile que usa um recurso novo de um programa:** publique a versão nova do programa e atualize o `STACK_VERSION` antes, ou no mesmo deploy (veja [a ordem](DEPLOY.md#quando-um-profile-depende-de-um-programa-novo)).
 - **CLP ou equipamento único:** crie o profile em `sites/(site)/profiles/` e depois o equipamento.
 - **Gateway novo:** crie a pasta do site com `site.env` e `devices.yaml` e acrescente uma linha em `gateways.txt`.

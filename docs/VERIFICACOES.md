@@ -48,6 +48,7 @@ O `compose.yaml` não pode apontar para arquivos fora deste repositório (nada d
 - Todo equipamento usa um profile que existe, e não há dois profiles com o mesmo nome.
 - Num CLP EtherNet/IP, todo valor do profile diz qual tag do CLP ele lê.
 - **Números escritos como número.** Em campos como `minimum`, `maximum` e `scale`, o EdgeX exige um número (`30`), não um texto (`"30"`). Com aspas, o cadastro recusa o profile inteiro e o deploy falha. Esse erro existiu de verdade no profile do CLP do acelerador e só apareceu num teste de ponta a ponta; desde então, o lint pega.
+- **Endereço informado.** Se o profile marca o endereço do instrumento com `{address}` (como o do MKS 937B), o equipamento precisa dizer o seu `Address`. Sem ele, o programa de comunicação recusaria toda leitura.
 - **Leitura automática só lê.** Todo `autoEvent` aponta para um valor ou comando que existe no profile e que é só de leitura. A explicação está em [EQUIPAMENTOS.md](EQUIPAMENTOS.md#a-regra-mais-importante-leitura-automática-nunca-escreve).
 
 ### Regras
@@ -59,5 +60,6 @@ O `rules.json` precisa ser um JSON válido, e cada regra dentro dele também (el
 - Se os endereços dos equipamentos estão certos ou se eles estão ligados.
 - Se o broker MQTT ou o banco TimescaleDB estão alcançáveis.
 - Se o conteúdo de um profile corresponde ao equipamento real (por exemplo, se o registrador 3 é mesmo a corrente).
+- Se a versão das imagens (`STACK_VERSION`) já tem os recursos que os profiles usam. Veja [a ordem certa](DEPLOY.md#quando-um-profile-depende-de-um-programa-novo).
 
 Essas coisas só aparecem com o equipamento real ou num teste com simuladores ([RODAR-LOCAL.md](RODAR-LOCAL.md)).
