@@ -162,6 +162,8 @@ flowchart LR
     D --> E[Deploy no resto da frota]
 ```
 
+Se a versão nova mudou algum arquivo de `edgex-platform/stack/` (`compose.yaml`, configuração dos exportadores, `rules.json`), copie esses arquivos para a raiz deste repositório no mesmo commit que muda o `STACK_VERSION`.
+
 ### Quando um profile depende de um programa novo
 
 Às vezes um profile usa um recurso que só existe numa versão nova de um programa de comunicação. Exemplo real: o profile do MKS 937B escreve `@{address}PRZ?`, e só o `device-ascii-stream` com suporte a `Address` sabe trocar `{address}` pelo endereço do aparelho (`@002PRZ?`). Uma versão antiga do programa não conhece `{address}` e mandaria o texto `@{address}PRZ?` do jeito que está, direto no fio do equipamento.

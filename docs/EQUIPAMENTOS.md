@@ -29,6 +29,8 @@ Cada valor de um profile tem:
 - o **tipo** (número inteiro, número com vírgula, verdadeiro/falso, texto);
 - se pode ser **lido (R), escrito (W) ou os dois (RW)**.
 
+No EtherNet/IP, cada valor precisa de `attributes.tagName` escrito exatamente como a tag no programa do CLP (por exemplo, o valor `MotorSpeed` aponta para a tag `Motor_Speed`). Se o nome não bater, o CLP não encontra a tag e a leitura falha.
+
 O profile também pode agrupar valores em **comandos**, para ler vários de uma vez. Por exemplo, `ion-source-inputs` lê os seis registradores de entrada da fonte de íons numa única pergunta.
 
 ### Dois lugares para profiles

@@ -107,4 +107,4 @@ Quase tudo o que um gateway faz vem deste repositório, e é reaplicado a cada d
 - a lista de equipamentos é acertada para ficar igual ao `devices.yaml`;
 - as regras são recarregadas do `rules.json` a cada partida.
 
-Por isso, um ajuste feito à mão num gateway dura só até o próximo reinício. Mudanças permanentes se fazem aqui. A única exceção de propósito são as senhas, que nunca entram no repositório (`secrets.env`, veja [Configure where readings go](../README.md#configure-where-readings-go)).
+Por isso, um ajuste feito à mão num gateway dura só até o próximo reinício. Mudanças permanentes se fazem aqui. A única exceção de propósito são as senhas, que nunca entram no repositório (`secrets.env`, veja [Senhas: o arquivo secrets.env](DADOS.md#senhas-o-arquivo-secretsenv)).

@@ -1,6 +1,6 @@
 # Wiki do edgex-fleet-config
 
-Esta é a documentação "para gente" deste repositório: explica, em português e sem depender de conhecer o código, o que ele faz e como as peças se encaixam. Para a referência técnica curta (comandos, nomes de arquivos), veja o [README](../README.md) na raiz.
+Esta é a documentação "para gente" deste repositório: explica, em português e sem depender de conhecer o código, o que ele faz e como as peças se encaixam. Para a visão de conjunto (como o pacote de cada gateway é montado e o que o config-sync faz com ele) e a tabela de comandos, comece pelo [README](../README.md) na raiz.
 
 ## Em uma frase
 

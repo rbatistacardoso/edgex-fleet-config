@@ -19,7 +19,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DEPLOY_DIR=${DEPLOY_DIR:-/opt/edgex}
 REMOTE_SUDO=${REMOTE_SUDO-sudo}
 SSH_USER=${SSH_USER:-}
-# secrets.env is never part of the bundle: it is created by hand on the gateway (README "Configure where readings go").
+# secrets.env is never part of the bundle: it is created by hand on the gateway (docs/DADOS.md, "Senhas: o arquivo secrets.env").
 BUNDLE_FILES=(compose.yaml app-mqtt-export.yaml app-timescale-export.yaml rules.json devices.yaml .env)
 
 log() { printf '\n==> %s\n' "$*"; }

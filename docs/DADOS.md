@@ -50,9 +50,22 @@ Se a tabela mudar, muda-se só o arquivo, sem mexer no programa. Se `Columns` e 
 
 Dá também para gravar só alguns equipamentos ou variáveis (`DeviceNames`, `ResourceNames`). Vazio significa "tudo".
 
-A senha do banco não fica no repositório: ela vai no arquivo `secrets.env` do gateway (veja [Configure where readings go](../README.md#configure-where-readings-go)).
+A senha do banco não fica no repositório: ela vai no arquivo `secrets.env` do gateway (veja [Senhas: o arquivo secrets.env](#senhas-o-arquivo-secretsenv)).
 
 **Para ligar:** preencher endereço e nome do banco em `app-timescale-export.yaml`, criar a tabela, colocar a senha no `secrets.env` de cada gateway e incluir `timescale` em `COMPOSE_PROFILES` no `fleet.env`.
+
+## Senhas: o arquivo secrets.env
+
+Senhas nunca entram no Git. Cada gateway tem um arquivo `/opt/edgex/secrets.env`, criado à mão, com permissão `600` (só o dono lê). O deploy não copia nem apaga esse arquivo. Para o TimescaleDB, troque as reticências pelas credenciais do banco:
+
+```dotenv
+WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_USERNAME=...
+WRITABLE_INSECURESECRETS_TIMESCALE_SECRETDATA_PASSWORD=...
+```
+
+Numa execução local, o `make render` copia para o pacote um `secrets.env` da raiz do repositório, se existir (ele está no `.gitignore`).
+
+Hoje só o exportador do TimescaleDB lê o `secrets.env`. Se o broker MQTT passar a exigir usuário e senha: em `app-mqtt-export.yaml`, ajuste `AuthMode` e use `SecretName: "mqtt"`; passe `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_USERNAME` e `WRITABLE_INSECURESECRETS_MQTT_SECRETDATA_PASSWORD` num arquivo local do gateway; e inclua esse arquivo no `env_file` do serviço `app-mqtt-export` no `compose.yaml`.
 
 ## Store-and-forward: quando o destino está fora do ar
 
