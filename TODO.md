@@ -18,6 +18,11 @@ Profile converted once from the EPICS ether_ip IOC; it is now maintained by hand
 - [ ] Replace each MKS `Host` and `Port` placeholder in `devices.yaml` with its actual TCP endpoint (literal values, not environment variables).
 - [ ] Confirm 937A Simple Protocol and 937B native command mode, address 253. Match the converter to the 937B serial settings (factory: RS232, 9600 baud, 8N1, no hardware handshaking); use transparent TCP without newline translation. If another 937B address is required, adapt both query and ACK prefixes in the production profile. Never use broadcast address 254.
 - [ ] Publish a new `device-ascii-stream` image with `SEMICOLON_FF` support and pin its published tag in `compose.yaml` before enabling this gateway. Version `1.0.0` does not support the native 937B framing.
+- [ ] Adopt the read-only 937B profile from `edgex-platform/dev/profiles/mks-937b.yaml` (101 values, `{address}` placeholder; each device sets `Address` in `ascii-tcp`). Needs a platform release whose `device-ascii-stream` supports `Address` (added 2026-12-08, commit `95a3ec7`).
+
+## Stack release
+
+- [ ] Import the next platform release (`make import-stack VERSION=X.Y.Z`). It must include `edgex-platform` commit `672a8db`: release `1.0.0` runs `core-common-config-bootstrapper` through the image entrypoint, which never exits, so every service gated on `service_completed_successfully` stays `Created`. Fixing `compose.yaml` here directly breaks the release lock.
 
 ## NEC ion source (`sites/dat/proton/control-cabinet`, device `NEC-IonSource-01`)
 
