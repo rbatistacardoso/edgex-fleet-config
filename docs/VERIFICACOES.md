@@ -45,6 +45,8 @@ O `compose.yaml` não pode apontar para arquivos fora deste repositório (nada d
 
 ### Profiles e equipamentos
 
+O lint monta os profiles que cada gateway receberá e executa `edgex-config-sync validate`. Você pode indicar o executável com `CONFIG_SYNC_BIN`, usar Go com o checkout da plataforma ou ter a imagem da versão da frota disponível no Docker local. Sem um validador, o lint para. A opção `--no-docker` exige o executável ou Go.
+
 - Todo equipamento usa um profile que existe, e não há dois profiles com o mesmo nome.
 - Num CLP EtherNet/IP, todo valor do profile diz qual tag do CLP ele lê.
 - **Números escritos como número.** Em campos como `minimum`, `maximum` e `scale`, o EdgeX exige um número (`30`), não um texto (`"30"`). Com aspas, o cadastro recusa o profile inteiro e o deploy falha. Esse erro existiu de verdade no profile do CLP do acelerador e só apareceu num teste de ponta a ponta; desde então, o lint pega.
