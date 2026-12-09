@@ -15,7 +15,7 @@ PROFILES ?=
 
 BUNDLE        := .rendered/$(SITE)
 COMPOSE       := $(if $(PROFILES),COMPOSE_PROFILES=$(PROFILES) )docker compose --project-directory $(BUNDLE)
-REGISTRY      := $(shell sed -n 's/^REGISTRY=//p' fleet.env)
+REGISTRY      := $(shell scripts/registry.sh)
 STACK_VERSION := $(shell sed -n 's/^STACK_VERSION=//p' fleet.env)
 
 .PHONY: help run lint images render up sync ps check logs down clean

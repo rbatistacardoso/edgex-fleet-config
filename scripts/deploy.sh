@@ -51,6 +51,9 @@ for want in "$@"; do
 done
 ((${#targets[@]} > 0)) || die "no gateways to deploy"
 
+# Registry path of the custom images, computed once for every bundle (fails if it cannot be derived).
+registry=$("$ROOT/scripts/registry.sh") || die "cannot work out the image registry (scripts/registry.sh)"
+
 # Build .rendered/<site>/ with exactly the files the gateway runs from.
 render_bundle() {
   local site=$1 bundle=$ROOT/.rendered/$1
@@ -62,7 +65,9 @@ render_bundle() {
   mkdir -p "$bundle/profiles"
   command cp -f "$ROOT/compose.yaml" "$ROOT/app-mqtt-export.yaml" "$ROOT/app-timescale-export.yaml" "$ROOT/rules.json" "$bundle/"
   command cp -f "$ROOT/sites/$site/devices.yaml" "$bundle/devices.yaml"
-  { cat "$ROOT/fleet.env"; printf '\n'; cat "$ROOT/sites/$site/site.env"; } >"$bundle/.env"
+  { cat "$ROOT/fleet.env"; printf '\n'; cat "$ROOT/sites/$site/site.env"
+    # Image registry path, derived from the GitLab namespace (scripts/registry.sh).
+    printf '\nREGISTRY=%s\n' "$registry"; } >"$bundle/.env"
   # profiles/ = fleet catalog + this site's own profiles (lint guarantees no file or name collisions).
   local p
   local -a copied_profiles=()

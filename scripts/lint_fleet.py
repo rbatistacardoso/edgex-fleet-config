@@ -36,7 +36,7 @@ def lint_raw_compose() -> None:
 
 
 SITE_KEYS = ("SITE_PLANT", "SITE_AREA", "SITE_IPC")
-FLEET_KEYS = {"REGISTRY", "STACK_VERSION", "COMPOSE_PROFILES"}
+FLEET_KEYS = {"REGISTRY_HOST", "PLATFORM_REPO", "STACK_VERSION", "COMPOSE_PROFILES"}
 # Device services shipped in compose.yaml (passed as ALLOWED_SERVICES to edgex-config-sync validate).
 ALLOWED_SERVICES = ("device-modbus", "device-ethernetip", "device-ascii-stream")
 # Compose profiles of the optional services in compose.yaml, switched on by COMPOSE_PROFILES in fleet.env.
@@ -60,12 +60,21 @@ def read_env_file(path: pathlib.Path) -> dict[str, str]:
     return values
 
 
+def image_registry() -> str:
+    """Registry path of the custom images, worked out by scripts/registry.sh as deploy.sh does."""
+    proc = subprocess.run([str(ROOT / "scripts" / "registry.sh")], capture_output=True, text=True)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        fail(f"scripts/registry.sh could not work out the image registry: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
 def lint_compose_via_docker(site_env: pathlib.Path) -> None:
     if shutil.which("docker") is None:
         fail("docker CLI not found in PATH (required to validate compose.yaml; pass --no-docker to skip compose validation)")
     compose_path = ROOT / "compose.yaml"
     # Same .env the gateway gets: fleet.env + site.env. Clear any shell values so they can't mask gaps.
     env = {k: v for k, v in os.environ.items() if k not in ("REGISTRY", "STACK_VERSION") and k not in SITE_KEYS}
+    env["REGISTRY"] = image_registry()  # deploy.sh appends the same value to the gateway .env
     try:
         proc = subprocess.run(
             [
@@ -125,8 +134,11 @@ def lint_compose_via_docker(site_env: pathlib.Path) -> None:
 
 def lint_fleet_env() -> dict[str, str]:
     fleet = read_env_file(ROOT / "fleet.env")
-    if not fleet.get("REGISTRY"):
-        fail("fleet.env must define REGISTRY")
+    if "REGISTRY" in fleet:
+        fail("fleet.env must not hard-code REGISTRY: set REGISTRY_HOST and PLATFORM_REPO, scripts/registry.sh adds the namespace")
+    for key in ("REGISTRY_HOST", "PLATFORM_REPO"):
+        if not fleet.get(key):
+            fail(f"fleet.env must define {key}")
     if not fleet.get("STACK_VERSION"):
         fail("fleet.env must define STACK_VERSION")
     for key in SITE_KEYS:
@@ -487,7 +499,7 @@ def _run_config_sync_validate(
             )
             runner = f"go run {config_sync_src.name}"
         elif not skip_docker and shutil.which("docker"):
-            image = f"{fleet['REGISTRY']}/edgex-config-sync:{fleet['STACK_VERSION']}"
+            image = f"{image_registry()}/edgex-config-sync:{fleet['STACK_VERSION']}"
             inspect = subprocess.run(["docker", "image", "inspect", image], capture_output=True, text=True)
             if inspect.returncode != 0:
                 return None

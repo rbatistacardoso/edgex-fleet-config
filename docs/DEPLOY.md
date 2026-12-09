@@ -150,6 +150,8 @@ Cada imagem tem um nome e uma versão, como `device-ascii-stream:1.0.0`. A regra
 
 O motivo é prático. O deploy pede ao gateway para baixar uma imagem só se ainda não tiver uma com aquele nome e versão (`--pull missing`). Se a `1.0.0` fosse reconstruída com código novo, os gateways que já têm a `1.0.0` antiga nunca baixariam a nova, e a frota ficaria com programas diferentes sob o mesmo número, sem ninguém perceber.
 
+As imagens vêm do registry do projeto `edgex-platform` no GitLab, por exemplo `gitregistry.cnpem.br/<namespace>/edgex-platform/device-ascii-stream:1.0.0`. O `fleet.env` não escreve esse caminho inteiro: ele guarda o servidor (`REGISTRY_HOST`) e o nome do projeto (`PLATFORM_REPO`), e o [scripts/registry.sh](../scripts/registry.sh) completa com o namespace deste repositório no GitLab, lido do remote `origin`. Os dois repositórios ficam no mesmo namespace; se ele mudar (de uma conta pessoal para um grupo, por exemplo), o caminho acompanha sem editar nada. O deploy grava o resultado como `REGISTRY` no `.env` do gateway. Para usar outro caminho uma vez, defina `REGISTRY=...` antes do comando.
+
 Para atualizar:
 
 ```mermaid

@@ -31,7 +31,7 @@ make lint images
 ```
 
 ```bash
-docker images | grep registry.local/edgex
+docker images | grep "$(scripts/registry.sh)"
 ```
 
 Devem aparecer as quatro imagens. Se uma delas tiver data antiga, não é erro: o Docker reaproveita o build anterior quando o código daquele programa não mudou.

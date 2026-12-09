@@ -41,7 +41,8 @@ O `compose.yaml` não pode apontar para arquivos fora deste repositório (nada d
 - Cada site tem `site.env` e `devices.yaml`, e o `site.env` tem exatamente planta, área e nome, escritos só com letras, números, ponto, hífen ou sublinhado (eles viram partes do tópico MQTT).
 - Não pode haver arquivos "especiais" de um gateway só que mudem o comportamento escondido (como um `compose.override.yaml` dentro de um site).
 - `gateways.txt` não pode repetir site nem endereço, e todo site listado precisa existir.
-- `fleet.env` precisa dizer de onde vêm as imagens (`REGISTRY`) e só pode ligar programas opcionais que existem (`timescale`, `rules`).
+- `fleet.env` precisa dizer de onde vêm as imagens (`REGISTRY_HOST` e `PLATFORM_REPO`) e não pode escrever o caminho inteiro (`REGISTRY`), porque o namespace vem do GitLab, pelo `scripts/registry.sh`.
+- `fleet.env` só pode ligar programas opcionais que existem (`timescale`, `rules`).
 
 ### Profiles e equipamentos
 
