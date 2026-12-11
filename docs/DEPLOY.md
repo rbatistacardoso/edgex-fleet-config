@@ -85,7 +85,7 @@ flowchart TD
 Quando o config-sync termina bem, já sabemos várias coisas de uma vez, porque ele só chega ao fim se todas aconteceram:
 - o **core-metadata** (o "cadastro" do EdgeX, onde ficam profiles e equipamentos) está respondendo, porque o config-sync espera por ele antes de começar;
 - todos os profiles foram aceitos;
-- cada programa de comunicação usado no `devices.yaml` (Modbus, EtherNet/IP, ASCII) está ligado e se apresentou ao cadastro;
+- cada programa de comunicação usado no `devices.yaml` (Modbus, EtherNet/IP, ASCII) está ligado, responde e terminou de carregar os profiles. O config-sync só cadastra equipamentos depois disso, porque um driver que recebe um equipamento novo antes de carregar os profiles cai e o Docker o reinicia (veja o `TODO.md` do `edgex-platform`, item de 2026-12-10);
 - a lista de equipamentos ficou igual à do `devices.yaml`.
 
 O deploy espera até 160 segundos. O config-sync desiste sozinho aos 120 segundos e explica o motivo no log. A espera do deploy é maior de propósito, para que quem relata o problema seja sempre o config-sync, com a mensagem mais clara.
